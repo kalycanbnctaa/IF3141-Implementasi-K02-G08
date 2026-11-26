@@ -1,5 +1,5 @@
 from odoo import _, api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 
 
 class YorkjayaProject(models.Model):
@@ -74,8 +74,21 @@ class YorkjayaProject(models.Model):
                 vals["code"] = self.env["ir.sequence"].next_by_code("yorkjaya.project") or _("New")
         return super().create(vals_list)
 
+    def _transition(self, source, target):
+        for rec in self:
+            if rec.state != source:
+                raise UserError(
+                    _(
+                        "Tidak dapat memindahkan proyek '%(name)s' dari status %(src)s ke %(dst)s.",
+                        name=rec.name,
+                        src=rec.state,
+                        dst=target,
+                    )
+                )
+        self.write({"state": target})
+
     def action_start_project(self):
-        self.write({"state": "in_progress"})
+        self._transition("draft", "in_progress")
 
     def action_submit_qc(self):
-        self.write({"state": "qc_review"})
+        self._transition("in_progress", "qc_review")

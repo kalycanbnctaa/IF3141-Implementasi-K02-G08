@@ -54,9 +54,34 @@
         </field>
     </record>
 
+    <record id="yorkjaya_task_view_search" model="ir.ui.view">
+        <field name="name">yorkjaya.task.search</field>
+        <field name="model">yorkjaya.task</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="project_id"/>
+                <field name="supervisor_id"/>
+                <filter name="filter_assigned" string="Ditugaskan" domain="[('state', '=', 'assigned')]"/>
+                <filter name="filter_working" string="Sedang Dikerjakan" domain="[('state', '=', 'working')]"/>
+                <filter name="filter_qc_ready" string="Siap QC" domain="[('state', '=', 'qc_ready')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_project" string="Proyek / PO" context="{'group_by': 'project_id'}"/>
+                    <filter name="group_supervisor" string="Supervisor Lapangan" context="{'group_by': 'supervisor_id'}"/>
+                    <filter name="group_state" string="Status Tugas" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
     <record id="yorkjaya_task_action" model="ir.actions.act_window">
         <field name="name">Penugasan Kerja</field>
         <field name="res_model">yorkjaya.task</field>
         <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Buat Penugasan Kerja pertama</p>
+            <p>Tetapkan paket pekerjaan lapangan kepada supervisor dan tim teknisi.</p>
+        </field>
     </record>
 </odoo>

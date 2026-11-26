@@ -74,9 +74,34 @@
         </field>
     </record>
 
+    <record id="yorkjaya_project_view_search" model="ir.ui.view">
+        <field name="name">yorkjaya.project.search</field>
+        <field name="model">yorkjaya.project</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="code"/>
+                <field name="po_number"/>
+                <field name="name"/>
+                <field name="client_name"/>
+                <filter name="filter_draft" string="Draft" domain="[('state', '=', 'draft')]"/>
+                <filter name="filter_in_progress" string="Pengerjaan" domain="[('state', '=', 'in_progress')]"/>
+                <filter name="filter_qc_review" string="Inspeksi QC" domain="[('state', '=', 'qc_review')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_work_type" string="Jenis Pekerjaan" context="{'group_by': 'work_type'}"/>
+                    <filter name="group_state" string="Status Proyek" context="{'group_by': 'state'}"/>
+                    <filter name="group_manager" string="Project Manager" context="{'group_by': 'manager_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
     <record id="yorkjaya_project_action" model="ir.actions.act_window">
         <field name="name">Proyek &amp; PO</field>
         <field name="res_model">yorkjaya.project</field>
         <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Buat Proyek &amp; PO pertama</p>
+            <p>Catat data kontrak, nomor PO klien, ruang lingkup pekerjaan, dan target SLA proyek.</p>
+        </field>
     </record>
 </odoo>

@@ -8,15 +8,18 @@
     "depends": ["base", "mail", "project", "hr"],
     "application": True,
     "data": [
-        # 1. Security
+        # 1. Security (Group, ACL, Record Rules)
         "security/security.xml",
         "security/ir.model.access.csv",
-        # 2. Data Awal (Sequence & Seed)
+        # 2. Data Awal (Sequence & Master Seed)
         "data/sequence_data.xml",
-        # 3. Views (Fitur Orang 1: Proyek/PO & Penugasan Kerja)
+        # 3. Views (Tampilan Fitur Orang 1 - Orang 6)
         "views/project_po_views.xml",
         "views/task_views.xml",
-        # 4. Menu Utama (Wajib paling akhir)
+        # --- Tambahkan views baru di atas baris ini ---
+        # 4. Wizard & Report PDF
+        # --- Tambahkan wizard & report di atas baris ini ---
+        # 5. Menu Utama (Wajib paling akhir)
         "views/menus.xml",
     ],
     "demo": [],
