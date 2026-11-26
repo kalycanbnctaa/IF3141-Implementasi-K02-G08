@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_yorkjaya_root"
+              name="Yorkjaya Project &amp; QC"
+              groups="group_yorkjaya_user"
+              sequence="10"/>
+
+    <menuitem id="menu_yorkjaya_operations"
+              name="Operasional Proyek"
+              parent="menu_yorkjaya_root"
+              sequence="10"/>
+
+    <menuitem id="menu_yorkjaya_projects"
+              name="Proyek &amp; PO"
+              parent="menu_yorkjaya_operations"
+              action="yorkjaya_project_action"
+              sequence="10"/>
+
+    <menuitem id="menu_yorkjaya_tasks"
+              name="Penugasan Kerja"
+              parent="menu_yorkjaya_operations"
+              action="yorkjaya_task_action"
+              sequence="20"/>
+</odoo>

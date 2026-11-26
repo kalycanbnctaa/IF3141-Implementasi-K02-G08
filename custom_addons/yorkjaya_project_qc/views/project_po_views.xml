@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="yorkjaya_project_view_tree" model="ir.ui.view">
+        <field name="name">yorkjaya.project.tree</field>
+        <field name="model">yorkjaya.project</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="code"/>
+                <field name="po_number"/>
+                <field name="name"/>
+                <field name="client_name"/>
+                <field name="work_type"/>
+                <field name="deadline_date"/>
+                <field name="state" widget="badge"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="yorkjaya_project_view_form" model="ir.ui.view">
+        <field name="name">yorkjaya.project.form</field>
+        <field name="model">yorkjaya.project</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_start_project" type="object" string="Mulai Pengerjaan"
+                            class="btn-primary" invisible="state != 'draft'"/>
+                    <button name="action_submit_qc" type="object" string="Ajukan QC"
+                            class="btn-primary" invisible="state != 'in_progress'"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,in_progress,qc_review,bapp_submitted,invoiced,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="code"/></h1>
+                    </div>
+                    <group>
+                        <group string="Informasi Proyek &amp; PO">
+                            <field name="name"/>
+                            <field name="po_number"/>
+                            <field name="client_name"/>
+                            <field name="work_type"/>
+                        </group>
+                        <group string="Jadwal &amp; Nilai Kontrak">
+                            <field name="manager_id"/>
+                            <field name="start_date"/>
+                            <field name="deadline_date"/>
+                            <field name="contract_value"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Ruang Lingkup &amp; Kriteria PO">
+                            <field name="scope_of_work" placeholder="Tuliskan detail spesifikasi pekerjaan sesuai PO..."/>
+                        </page>
+                        <page string="Daftar Penugasan">
+                            <field name="task_ids">
+                                <tree editable="bottom">
+                                    <field name="code"/>
+                                    <field name="name"/>
+                                    <field name="supervisor_id"/>
+                                    <field name="technician_ids" widget="many2many_tags"/>
+                                    <field name="deadline_date"/>
+                                    <field name="progress_percent"/>
+                                    <field name="state" widget="badge"/>
+                                </tree>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="yorkjaya_project_action" model="ir.actions.act_window">
+        <field name="name">Proyek &amp; PO</field>
+        <field name="res_model">yorkjaya.project</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+</odoo>

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="yorkjaya_task_view_tree" model="ir.ui.view">
+        <field name="name">yorkjaya.task.tree</field>
+        <field name="model">yorkjaya.task</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="code"/>
+                <field name="project_id"/>
+                <field name="name"/>
+                <field name="supervisor_id"/>
+                <field name="deadline_date"/>
+                <field name="progress_percent" widget="progressbar"/>
+                <field name="state" widget="badge"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="yorkjaya_task_view_form" model="ir.ui.view">
+        <field name="name">yorkjaya.task.form</field>
+        <field name="model">yorkjaya.task</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_start_work" type="object" string="Mulai Kerja"
+                            class="btn-primary" invisible="state != 'assigned'"/>
+                    <button name="action_ready_qc" type="object" string="Siap Inspeksi QC"
+                            class="btn-primary" invisible="state != 'working'"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="assigned,working,qc_ready,approved"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="code"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="project_id"/>
+                            <field name="name"/>
+                            <field name="supervisor_id"/>
+                        </group>
+                        <group>
+                            <field name="technician_ids" widget="many2many_tags"/>
+                            <field name="deadline_date"/>
+                            <field name="progress_percent"/>
+                        </group>
+                    </group>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="yorkjaya_task_action" model="ir.actions.act_window">
+        <field name="name">Penugasan Kerja</field>
+        <field name="res_model">yorkjaya.task</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+</odoo>

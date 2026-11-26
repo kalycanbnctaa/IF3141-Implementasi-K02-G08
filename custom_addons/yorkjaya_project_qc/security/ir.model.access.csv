@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_yorkjaya_project_user,yorkjaya.project user,model_yorkjaya_project,group_yorkjaya_user,1,0,0,0
+access_yorkjaya_project_manager,yorkjaya.project manager,model_yorkjaya_project,group_yorkjaya_manager,1,1,1,1
+access_yorkjaya_task_user,yorkjaya.task user,model_yorkjaya_task,group_yorkjaya_user,1,1,0,0
+access_yorkjaya_task_manager,yorkjaya.task manager,model_yorkjaya_task,group_yorkjaya_manager,1,1,1,1
