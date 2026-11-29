@@ -16,8 +16,11 @@
         # 3. Views (Tampilan Fitur Orang 1 - Orang 6)
         "views/project_po_views.xml",
         "views/task_views.xml",
+        "views/bapp_views.xml",
         # --- Tambahkan views baru di atas baris ini ---
         # 4. Wizard & Report PDF
+        "report/bapp_report.xml",
+        "report/bapp_report_template.xml",
         # --- Tambahkan wizard & report di atas baris ini ---
         # 5. Menu Utama (Wajib paling akhir)
         "views/menus.xml",

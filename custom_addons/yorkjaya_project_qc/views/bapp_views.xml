@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Inherit Form project.task untuk tombol Ajukan BAPP (Stage Gate QC) -->
+    <record id="view_task_form_inherit_bapp_stage_gate" model="ir.ui.view">
+        <field name="name">project.task.form.inherit.bapp.stage.gate</field>
+        <field name="model">project.task</field>
+        <field name="inherit_id" ref="project.view_task_form2"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_open_or_generate_bapp"
+                        string="Ajukan BAPP"
+                        type="object"
+                        class="btn-primary"
+                        groups="yorkjaya_project_qc.group_yorkjaya_supervisor,yorkjaya_project_qc.group_yorkjaya_manager"/>
+            </xpath>
+            <xpath expr="//field[@name='tag_ids']" position="after">
+                <field name="bapp_status" widget="badge"
+                       decoration-muted="bapp_status == 'none'"
+                       decoration-info="bapp_status == 'draft'"
+                       decoration-warning="bapp_status == 'submitted'"
+                       decoration-success="bapp_status == 'approved'"
+                       decoration-danger="bapp_status == 'rejected'"/>
+                <field name="latest_bapp_id" readonly="1" invisible="not latest_bapp_id"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Tree View BAPP -->
+    <record id="view_yorkjaya_bapp_tree" model="ir.ui.view">
+        <field name="name">yorkjaya.bapp.tree</field>
+        <field name="model">yorkjaya.bapp</field>
+        <field name="arch" type="xml">
+            <tree string="Daftar Dokumen BAPP"
+                  decoration-info="acceptance_status == 'draft'"
+                  decoration-warning="acceptance_status == 'submitted'"
+                  decoration-success="acceptance_status == 'approved'"
+                  decoration-danger="acceptance_status == 'rejected'">
+                <field name="name"/>
+                <field name="project_id"/>
+                <field name="task_id"/>
+                <field name="customer_id"/>
+                <field name="po_number"/>
+                <field name="supervisor_id"/>
+                <field name="revision_count"/>
+                <field name="submission_date"/>
+                <field name="acceptance_status" widget="badge"
+                       decoration-info="acceptance_status == 'draft'"
+                       decoration-warning="acceptance_status == 'submitted'"
+                       decoration-success="acceptance_status == 'approved'"
+                       decoration-danger="acceptance_status == 'rejected'"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- Form View Dokumen BAPP Digital (L-16 & L-18) -->
+    <record id="view_yorkjaya_bapp_form" model="ir.ui.view">
+        <field name="name">yorkjaya.bapp.form</field>
+        <field name="model">yorkjaya.bapp</field>
+        <field name="arch" type="xml">
+            <form string="Dokumen BAPP Digital">
+                <header>
+                    <button name="action_submit_to_customer"
+                            string="Kirim ke Pelanggan"
+                            type="object"
+                            class="btn-primary"
+                            invisible="acceptance_status != 'draft'"
+                            groups="yorkjaya_project_qc.group_yorkjaya_supervisor,yorkjaya_project_qc.group_yorkjaya_manager"/>
+                    <button name="action_refresh_snapshot"
+                            string="Sinkronkan Data QC &amp; Foto"
+                            type="object"
+                            class="btn-secondary"
+                            invisible="acceptance_status != 'draft'"
+                            groups="yorkjaya_project_qc.group_yorkjaya_supervisor,yorkjaya_project_qc.group_yorkjaya_manager"/>
+                    <button name="action_record_approved"
+                            string="Catat Disetujui"
+                            type="object"
+                            class="btn-success"
+                            invisible="acceptance_status != 'submitted'"
+                            groups="yorkjaya_project_qc.group_yorkjaya_supervisor,yorkjaya_project_qc.group_yorkjaya_manager"/>
+                    <button name="action_record_rejected"
+                            string="Catat Ditolak"
+                            type="object"
+                            class="btn-danger"
+                            invisible="acceptance_status != 'submitted'"
+                            groups="yorkjaya_project_qc.group_yorkjaya_supervisor,yorkjaya_project_qc.group_yorkjaya_manager"/>
+                    <button name="action_print_bapp_pdf"
+                            string="Cetak BAPP (PDF)"
+                            type="object"
+                            class="btn-secondary"/>
+                    <field name="acceptance_status" widget="statusbar"
+                           statusbar_visible="draft,submitted,approved"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="DISETUJUI" bg_color="text-bg-success"
+                            invisible="acceptance_status != 'approved'"/>
+                    <widget name="web_ribbon" title="DITOLAK" bg_color="text-bg-danger"
+                            invisible="acceptance_status != 'rejected'"/>
+                    <div class="oe_title">
+                        <span class="o_form_label">Berita Acara Penyelesaian Pekerjaan</span>
+                        <h1>
+                            <field name="name" readonly="1"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group string="Informasi Pekerjaan">
+                            <field name="project_id" readonly="acceptance_status != 'draft'"/>
+                            <field name="task_id" readonly="acceptance_status != 'draft'"
+                                   domain="[('project_id', '=', project_id)]"/>
+                            <field name="customer_id"/>
+                            <field name="po_number"/>
+                            <field name="work_location"/>
+                        </group>
+                        <group string="Informasi Pengajuan">
+                            <field name="supervisor_id" readonly="acceptance_status != 'draft'"/>
+                            <field name="revision_count"/>
+                            <field name="submission_date" readonly="1"/>
+                            <field name="invoice_id" readonly="1" invisible="not invoice_id"
+                                   groups="yorkjaya_project_qc.group_yorkjaya_finance,yorkjaya_project_qc.group_yorkjaya_manager,yorkjaya_project_qc.group_yorkjaya_director"/>
+                        </group>
+                    </group>
+
+                    <notebook>
+                        <page string="Isi BAPP &amp; Hasil QC" name="bapp_content">
+                            <group>
+                                <field name="work_summary" readonly="acceptance_status != 'draft'"/>
+                            </group>
+                            <separator string="Hasil Pemeriksaan Quality Control (Terverifikasi)"/>
+                            <field name="qc_line_ids" readonly="1">
+                                <tree>
+                                    <field name="sequence"/>
+                                    <field name="item_name"/>
+                                    <field name="acceptance_criteria"/>
+                                    <field name="source_type" widget="badge"
+                                           decoration-info="source_type == 'internal'"
+                                           decoration-primary="source_type == 'po_special'"/>
+                                    <field name="result_status" widget="badge"
+                                           decoration-success="result_status == 'pass'"
+                                           decoration-danger="result_status == 'fail'"/>
+                                    <field name="inspection_notes"/>
+                                    <field name="qc_photo_file" widget="image" options="{'size': [64, 64]}"/>
+                                </tree>
+                            </field>
+                            <separator string="Lampiran Foto Bukti Pekerjaan Lapangan"/>
+                            <field name="progress_photo_ids" mode="kanban" readonly="1"/>
+                        </page>
+
+                        <page string="Respons Pelanggan" name="customer_response">
+                            <div class="alert alert-info" role="alert">
+                                Pelanggan tidak memiliki akun Odoo. Supervisor wajib mencatat respons pelanggan dan
+                                mengunggah berkas BAPP bertanda tangan untuk persetujuan, atau menuliskan catatan
+                                penolakan (satu butir per baris) apabila BAPP ditolak.
+                            </div>
+                            <group>
+                                <group string="Konfirmasi Pelanggan">
+                                    <field name="customer_representative"
+                                           readonly="acceptance_status not in ('draft', 'submitted')"/>
+                                    <field name="customer_response_date"
+                                           readonly="acceptance_status not in ('draft', 'submitted')"/>
+                                </group>
+                                <group string="Dokumen Persetujuan / Catatan Penolakan">
+                                    <field name="signed_bapp_file" filename="signed_bapp_filename"
+                                           readonly="acceptance_status not in ('draft', 'submitted')"/>
+                                    <field name="signed_bapp_filename" invisible="1"/>
+                                    <field name="rejection_notes"
+                                           placeholder="Contoh:&#10;1. Insulasi pipa di area shaft rooftop belum tertutup rapi&#10;2. Label penandaan unit outdoor belum terpasang"
+                                           readonly="acceptance_status not in ('draft', 'submitted')"/>
+                                </group>
+                            </group>
+                        </page>
+
+                        <page string="Tindak Lanjut Perbaikan" name="revision_followup"
+                              invisible="acceptance_status != 'rejected' and not followup_ids">
+                            <field name="followup_ids" readonly="1">
+                                <tree>
+                                    <field name="item_to_fix"/>
+                                    <field name="pic_user_id"/>
+                                    <field name="deadline_date"/>
+                                    <field name="fix_status" widget="badge"/>
+                                </tree>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <!-- Search View BAPP -->
+    <record id="view_yorkjaya_bapp_search" model="ir.ui.view">
+        <field name="name">yorkjaya.bapp.search</field>
+        <field name="model">yorkjaya.bapp</field>
+        <field name="arch" type="xml">
+            <search string="Cari Dokumen BAPP">
+                <field name="name"/>
+                <field name="project_id"/>
+                <field name="task_id"/>
+                <field name="customer_id"/>
+                <field name="po_number"/>
+                <filter string="Draft" name="filter_draft" domain="[('acceptance_status', '=', 'draft')]"/>
+                <filter string="Diajukan ke Pelanggan" name="filter_submitted" domain="[('acceptance_status', '=', 'submitted')]"/>
+                <filter string="Disetujui" name="filter_approved" domain="[('acceptance_status', '=', 'approved')]"/>
+                <filter string="Ditolak" name="filter_rejected" domain="[('acceptance_status', '=', 'rejected')]"/>
+                <group expand="0" string="Kelompokkan Berdasarkan">
+                    <filter string="Proyek" name="group_project" context="{'group_by': 'project_id'}"/>
+                    <filter string="Status BAPP" name="group_status" context="{'group_by': 'acceptance_status'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- Action Menu BAPP -->
+    <record id="action_yorkjaya_bapp" model="ir.actions.act_window">
+        <field name="name">Dokumen BAPP</field>
+        <field name="res_model">yorkjaya.bapp</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_yorkjaya_bapp_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Belum ada dokumen Berita Acara Penyelesaian Pekerjaan (BAPP).
+            </p>
+            <p>
+                BAPP dibuat otomatis dari task yang telah lulus 100% pemeriksaan Quality Control (Stage Gate QC).
+            </p>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="report_yorkjaya_bapp_document">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="web.external_layout">
+                    <div class="page" style="font-family: Arial, sans-serif; font-size: 12px;">
+                        <div class="text-center mb-3" style="border-bottom: 2px solid #000; padding-bottom: 8px;">
+                            <h3 style="margin: 0; font-weight: bold;">BERITA ACARA PENYELESAIAN PEKERJAAN (BAPP)</h3>
+                            <p style="margin: 4px 0 0 0; font-size: 13px;">
+                                Nomor: <strong><span t-field="o.name"/></strong> (Revisi ke-<span t-field="o.revision_count"/>)
+                            </p>
+                        </div>
+
+                        <table class="table table-borderless table-sm mb-3">
+                            <tr>
+                                <td style="width: 24%;"><strong>Pelanggan</strong></td>
+                                <td style="width: 2%;">:</td>
+                                <td><span t-field="o.customer_id.name"/></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Proyek</strong></td>
+                                <td>:</td>
+                                <td><span t-field="o.project_id.name"/></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Lokasi Pekerjaan</strong></td>
+                                <td>:</td>
+                                <td><span t-field="o.work_location"/></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Pekerjaan / Task</strong></td>
+                                <td>:</td>
+                                <td><span t-field="o.task_id.name"/></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Nomor PO</strong></td>
+                                <td>:</td>
+                                <td><span t-field="o.po_number"/></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Tanggal Pengajuan</strong></td>
+                                <td>:</td>
+                                <td><span t-field="o.submission_date"/></td>
+                            </tr>
+                        </table>
+
+                        <p class="mb-3"><span t-field="o.work_summary"/></p>
+
+                        <h5 style="font-weight: bold; margin-top: 12px;">Hasil Pemeriksaan Quality Control (QC)</h5>
+                        <table class="table table-bordered table-sm" style="font-size: 11px;">
+                            <thead style="background-color: #f2f2f2;">
+                                <tr>
+                                    <th style="width: 5%; text-align: center;">No</th>
+                                    <th style="width: 30%;">Butir Pemeriksaan</th>
+                                    <th style="width: 35%;">Kriteria Kelulusan</th>
+                                    <th style="width: 12%; text-align: center;">Hasil</th>
+                                    <th style="width: 18%; text-align: center;">Foto Bukti</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="o.qc_line_ids" t-as="line">
+                                    <td style="text-align: center;"><span t-field="line.sequence"/></td>
+                                    <td>
+                                        <strong><span t-field="line.item_name"/></strong><br/>
+                                        <small class="text-muted">
+                                            <t t-if="line.source_type == 'po_special'">Kriteria Khusus PO</t>
+                                            <t t-else="">Standar Internal</t>
+                                        </small>
+                                    </td>
+                                    <td><span t-field="line.acceptance_criteria"/></td>
+                                    <td style="text-align: center;">
+                                        <span t-if="line.result_status == 'pass'" style="color: green; font-weight: bold;">Lulus</span>
+                                        <span t-elif="line.result_status == 'fail'" style="color: red; font-weight: bold;">Gagal</span>
+                                        <span t-else="">Pending</span>
+                                    </td>
+                                    <td style="text-align: center;">
+                                        <img t-if="line.qc_photo_file"
+                                             t-att-src="image_data_uri(line.qc_photo_file)"
+                                             style="max-height: 55px; max-width: 85px;"/>
+                                        <span t-else="" class="text-muted">-</span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <t t-if="o.progress_photo_ids">
+                            <h5 style="font-weight: bold; margin-top: 14px;">Dokumentasi Foto Bukti Pekerjaan</h5>
+                            <div class="row">
+                                <t t-foreach="o.progress_photo_ids" t-as="photo">
+                                    <div class="col-4 mb-2 text-center">
+                                        <img t-if="photo.image_file"
+                                             t-att-src="image_data_uri(photo.image_file)"
+                                             style="max-height: 110px; max-width: 100%; border: 1px solid #ccc; padding: 2px;"/>
+                                        <div style="font-size: 10px; margin-top: 3px;">
+                                            <span t-field="photo.caption"/>
+                                        </div>
+                                    </div>
+                                </t>
+                            </div>
+                        </t>
+
+                        <p class="mt-4">
+                            Dengan ditandatanganinya berita acara ini, pelanggan menyatakan bahwa pekerjaan tersebut di atas
+                            telah diperiksa dan diterima dengan baik.
+                        </p>
+
+                        <table class="table table-borderless mt-4" style="text-align: center;">
+                            <tr>
+                                <td style="width: 50%;">
+                                    <strong>Pelaksana,</strong><br/>
+                                    PT Yorkjaya Maju Bersama
+                                    <div style="height: 65px;"></div>
+                                    <u><strong><span t-field="o.supervisor_id.name"/></strong></u><br/>
+                                    Project / Field Supervisor
+                                </td>
+                                <td style="width: 50%;">
+                                    <strong>Pelanggan,</strong><br/>
+                                    <span t-field="o.customer_id.name"/>
+                                    <div style="height: 65px;"></div>
+                                    <u><strong><span t-esc="o.customer_representative or '_________________________'"/></strong></u><br/>
+                                    Perwakilan Pelanggan
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

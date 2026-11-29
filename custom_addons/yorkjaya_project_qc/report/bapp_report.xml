@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_yorkjaya_bapp" model="ir.actions.report">
+        <field name="name">Cetak Dokumen BAPP</field>
+        <field name="model">yorkjaya.bapp</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">yorkjaya_project_qc.report_yorkjaya_bapp_document</field>
+        <field name="report_file">yorkjaya_project_qc.report_yorkjaya_bapp_document</field>
+        <field name="print_report_name">'BAPP_%s' % (object.name.replace('/', '_'))</field>
+        <field name="binding_model_id" ref="model_yorkjaya_bapp"/>
+        <field name="binding_type">report</field>
+    </record>
+</odoo>

@@ -7,6 +7,7 @@ from . import task_assignment
 # Orang 3 (Checklist & Inspeksi QC)
 
 # Orang 4 (Tindak Lanjut & Re-inspeksi QC)
+from . import bapp
 
 # Orang 5 (BAPP Digital & Serah Terima)
 
