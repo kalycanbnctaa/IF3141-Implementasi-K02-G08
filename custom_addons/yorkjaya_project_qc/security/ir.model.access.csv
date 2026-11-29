@@ -1,5 +1,19 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_yorkjaya_project_user,yorkjaya.project user,model_yorkjaya_project,group_yorkjaya_user,1,0,0,0
+access_yorkjaya_project_finance,yorkjaya.project finance,model_yorkjaya_project,group_yorkjaya_finance,1,0,0,0
 access_yorkjaya_project_manager,yorkjaya.project manager,model_yorkjaya_project,group_yorkjaya_manager,1,1,1,1
 access_yorkjaya_task_user,yorkjaya.task user,model_yorkjaya_task,group_yorkjaya_user,1,1,0,0
+access_yorkjaya_task_finance,yorkjaya.task finance,model_yorkjaya_task,group_yorkjaya_finance,1,0,0,0
 access_yorkjaya_task_manager,yorkjaya.task manager,model_yorkjaya_task,group_yorkjaya_manager,1,1,1,1
+access_yorkjaya_bapp_user,yorkjaya.bapp user,model_yorkjaya_bapp,group_yorkjaya_user,1,1,1,0
+access_yorkjaya_bapp_finance,yorkjaya.bapp finance,model_yorkjaya_bapp,group_yorkjaya_finance,1,0,0,0
+access_yorkjaya_bapp_manager,yorkjaya.bapp manager,model_yorkjaya_bapp,group_yorkjaya_manager,1,1,1,1
+access_yorkjaya_bapp_revision_user,yorkjaya.bapp.revision user,model_yorkjaya_bapp_revision,group_yorkjaya_user,1,1,1,0
+access_yorkjaya_bapp_revision_finance,yorkjaya.bapp.revision finance,model_yorkjaya_bapp_revision,group_yorkjaya_finance,1,0,0,0
+access_yorkjaya_bapp_revision_manager,yorkjaya.bapp.revision manager,model_yorkjaya_bapp_revision,group_yorkjaya_manager,1,1,1,1
+access_yorkjaya_bapp_reject_wizard_user,yorkjaya.bapp.reject.wizard user,model_yorkjaya_bapp_reject_wizard,group_yorkjaya_user,1,1,1,1
+access_yorkjaya_bapp_reject_wizard_manager,yorkjaya.bapp.reject.wizard manager,model_yorkjaya_bapp_reject_wizard,group_yorkjaya_manager,1,1,1,1
+access_yorkjaya_invoice_finance,yorkjaya.invoice finance,model_yorkjaya_invoice,group_yorkjaya_finance,1,1,1,0
+access_yorkjaya_invoice_manager,yorkjaya.invoice manager,model_yorkjaya_invoice,group_yorkjaya_manager,1,0,0,0
+access_yorkjaya_invoice_line_finance,yorkjaya.invoice.line finance,model_yorkjaya_invoice_line,group_yorkjaya_finance,1,1,1,1
+access_yorkjaya_invoice_line_manager,yorkjaya.invoice.line manager,model_yorkjaya_invoice_line,group_yorkjaya_manager,1,0,0,0

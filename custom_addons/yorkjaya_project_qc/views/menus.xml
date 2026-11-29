@@ -2,12 +2,13 @@
 <odoo>
     <menuitem id="menu_yorkjaya_root"
               name="Yorkjaya Project &amp; QC"
-              groups="group_yorkjaya_user"
+              groups="group_yorkjaya_user,group_yorkjaya_finance"
               sequence="10"/>
 
     <menuitem id="menu_yorkjaya_operations"
               name="Operasional Proyek"
               parent="menu_yorkjaya_root"
+              groups="group_yorkjaya_user"
               sequence="10"/>
 
     <menuitem id="menu_yorkjaya_projects"
@@ -21,4 +22,29 @@
               parent="menu_yorkjaya_operations"
               action="yorkjaya_task_action"
               sequence="20"/>
+
+    <menuitem id="menu_yorkjaya_bapp_list"
+              name="Dokumen BAPP"
+              parent="menu_yorkjaya_operations"
+              action="yorkjaya_bapp_fallback_action"
+              sequence="40"/>
+
+    <menuitem id="menu_yorkjaya_bapp_revisions"
+              name="Tindak Lanjut Revisi BAPP"
+              parent="menu_yorkjaya_operations"
+              action="yorkjaya_bapp_revision_action"
+              sequence="50"/>
+
+    <menuitem id="menu_yorkjaya_billing"
+              name="Penagihan &amp; Keuangan"
+              parent="menu_yorkjaya_root"
+              groups="group_yorkjaya_finance,group_yorkjaya_manager"
+              sequence="60"/>
+
+    <menuitem id="menu_yorkjaya_invoices"
+              name="Invoice Proyek"
+              parent="menu_yorkjaya_billing"
+              action="yorkjaya_invoice_action"
+              groups="group_yorkjaya_finance,group_yorkjaya_manager"
+              sequence="10"/>
 </odoo>
