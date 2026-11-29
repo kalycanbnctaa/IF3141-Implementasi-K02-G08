@@ -4,7 +4,7 @@
     <record id="view_yorkjaya_task_form_inherit_bapp" model="ir.ui.view">
         <field name="name">yorkjaya.task.form.inherit.bapp</field>
         <field name="model">yorkjaya.task</field>
-        <field name="inherit_id" ref="yorkjaya_project_qc.view_yorkjaya_task_form"/>
+        <field name="inherit_id" ref="yorkjaya_project_qc.yorkjaya_task_view_form"/>
         <field name="arch" type="xml">
             <xpath expr="//header" position="inside">
                 <button name="action_open_or_generate_bapp"
@@ -118,7 +118,6 @@
                             <field name="submission_date" readonly="1"/>
                         </group>
                     </group>
-
                     <notebook>
                         <page string="Isi BAPP &amp; Hasil QC" name="bapp_content">
                             <group>
@@ -141,7 +140,6 @@
                                 </tree>
                             </field>
                         </page>
-
                         <page string="Respons Pelanggan" name="customer_response">
                             <div class="alert alert-info" role="alert">
                                 Pelanggan tidak memiliki akun Odoo. Supervisor wajib mencatat respons pelanggan dan
