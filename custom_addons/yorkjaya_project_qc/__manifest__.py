@@ -25,5 +25,4 @@
         # 5. Menu Utama (Wajib paling akhir)
         "views/menus.xml",
     ],
-    "demo": [],
 }
