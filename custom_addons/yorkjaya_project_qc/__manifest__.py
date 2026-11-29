@@ -13,11 +13,15 @@
         "security/ir.model.access.csv",
         # 2. Data Awal (Sequence & Master Seed)
         "data/sequence_data.xml",
+        "data/ir_cron_data.xml",
         # 3. Views (Tampilan Fitur Orang 1 - Orang 6)
         "views/project_po_views.xml",
         "views/task_views.xml",
+        "views/notification_views.xml",
         # --- Tambahkan views baru di atas baris ini ---
         # 4. Wizard & Report PDF
+        "wizard/director_note_wizard_views.xml",
+        "views/dashboard_views.xml",
         # --- Tambahkan wizard & report di atas baris ini ---
         # 5. Menu Utama (Wajib paling akhir)
         "views/menus.xml",
