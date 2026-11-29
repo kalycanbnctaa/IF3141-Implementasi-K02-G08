@@ -3,3 +3,4 @@ access_yorkjaya_project_user,yorkjaya.project user,model_yorkjaya_project,group_
 access_yorkjaya_project_manager,yorkjaya.project manager,model_yorkjaya_project,group_yorkjaya_manager,1,1,1,1
 access_yorkjaya_task_user,yorkjaya.task user,model_yorkjaya_task,group_yorkjaya_user,1,1,0,0
 access_yorkjaya_task_manager,yorkjaya.task manager,model_yorkjaya_task,group_yorkjaya_manager,1,1,1,1
+access_yorkjaya_director_note_wizard_director,yorkjaya.director.note.wizard director,model_yorkjaya_director_note_wizard,group_yorkjaya_director,1,1,1,1

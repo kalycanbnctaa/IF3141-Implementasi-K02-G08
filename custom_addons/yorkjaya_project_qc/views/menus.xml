@@ -5,6 +5,13 @@
               groups="group_yorkjaya_user"
               sequence="10"/>
 
+    <menuitem id="menu_yorkjaya_dashboard"
+              name="Dashboard"
+              parent="menu_yorkjaya_root"
+              action="yorkjaya_project_dashboard_action"
+              groups="group_yorkjaya_manager"
+              sequence="5"/>
+
     <menuitem id="menu_yorkjaya_operations"
               name="Operasional Proyek"
               parent="menu_yorkjaya_root"
