@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Inherit Form project.task untuk tombol Ajukan BAPP (Stage Gate QC) -->
-    <record id="view_task_form_inherit_bapp_stage_gate" model="ir.ui.view">
-        <field name="name">project.task.form.inherit.bapp.stage.gate</field>
-        <field name="model">project.task</field>
-        <field name="inherit_id" ref="project.view_task_form2"/>
+    <!-- Inherit Form yorkjaya.task untuk tombol Ajukan BAPP (Stage Gate QC) -->
+    <record id="view_yorkjaya_task_form_inherit_bapp" model="ir.ui.view">
+        <field name="name">yorkjaya.task.form.inherit.bapp</field>
+        <field name="model">yorkjaya.task</field>
+        <field name="inherit_id" ref="yorkjaya_project_qc.view_yorkjaya_task_form"/>
         <field name="arch" type="xml">
             <xpath expr="//header" position="inside">
                 <button name="action_open_or_generate_bapp"
@@ -13,14 +13,16 @@
                         class="btn-primary"
                         groups="yorkjaya_project_qc.group_yorkjaya_supervisor,yorkjaya_project_qc.group_yorkjaya_manager"/>
             </xpath>
-            <xpath expr="//field[@name='tag_ids']" position="after">
-                <field name="bapp_status" widget="badge"
-                       decoration-muted="bapp_status == 'none'"
-                       decoration-info="bapp_status == 'draft'"
-                       decoration-warning="bapp_status == 'submitted'"
-                       decoration-success="bapp_status == 'approved'"
-                       decoration-danger="bapp_status == 'rejected'"/>
-                <field name="latest_bapp_id" readonly="1" invisible="not latest_bapp_id"/>
+            <xpath expr="//sheet//group[1]" position="inside">
+                <group string="Status BAPP">
+                    <field name="bapp_status" widget="badge"
+                           decoration-muted="bapp_status == 'none'"
+                           decoration-info="bapp_status == 'draft'"
+                           decoration-warning="bapp_status == 'submitted'"
+                           decoration-success="bapp_status == 'approved'"
+                           decoration-danger="bapp_status == 'rejected'"/>
+                    <field name="latest_bapp_id" readonly="1" invisible="not latest_bapp_id"/>
+                </group>
             </xpath>
         </field>
     </record>
@@ -38,7 +40,7 @@
                 <field name="name"/>
                 <field name="project_id"/>
                 <field name="task_id"/>
-                <field name="customer_id"/>
+                <field name="customer_name"/>
                 <field name="po_number"/>
                 <field name="supervisor_id"/>
                 <field name="revision_count"/>
@@ -66,7 +68,7 @@
                             invisible="acceptance_status != 'draft'"
                             groups="yorkjaya_project_qc.group_yorkjaya_supervisor,yorkjaya_project_qc.group_yorkjaya_manager"/>
                     <button name="action_refresh_snapshot"
-                            string="Sinkronkan Data QC &amp; Foto"
+                            string="Sinkronkan Data QC"
                             type="object"
                             class="btn-secondary"
                             invisible="acceptance_status != 'draft'"
@@ -106,16 +108,14 @@
                             <field name="project_id" readonly="acceptance_status != 'draft'"/>
                             <field name="task_id" readonly="acceptance_status != 'draft'"
                                    domain="[('project_id', '=', project_id)]"/>
-                            <field name="customer_id"/>
-                            <field name="po_number"/>
-                            <field name="work_location"/>
+                            <field name="customer_name" readonly="1"/>
+                            <field name="po_number" readonly="1"/>
+                            <field name="work_location" readonly="1"/>
                         </group>
                         <group string="Informasi Pengajuan">
                             <field name="supervisor_id" readonly="acceptance_status != 'draft'"/>
                             <field name="revision_count"/>
                             <field name="submission_date" readonly="1"/>
-                            <field name="invoice_id" readonly="1" invisible="not invoice_id"
-                                   groups="yorkjaya_project_qc.group_yorkjaya_finance,yorkjaya_project_qc.group_yorkjaya_manager,yorkjaya_project_qc.group_yorkjaya_director"/>
                         </group>
                     </group>
 
@@ -140,8 +140,6 @@
                                     <field name="qc_photo_file" widget="image" options="{'size': [64, 64]}"/>
                                 </tree>
                             </field>
-                            <separator string="Lampiran Foto Bukti Pekerjaan Lapangan"/>
-                            <field name="progress_photo_ids" mode="kanban" readonly="1"/>
                         </page>
 
                         <page string="Respons Pelanggan" name="customer_response">
@@ -167,18 +165,6 @@
                                 </group>
                             </group>
                         </page>
-
-                        <page string="Tindak Lanjut Perbaikan" name="revision_followup"
-                              invisible="acceptance_status != 'rejected' and not followup_ids">
-                            <field name="followup_ids" readonly="1">
-                                <tree>
-                                    <field name="item_to_fix"/>
-                                    <field name="pic_user_id"/>
-                                    <field name="deadline_date"/>
-                                    <field name="fix_status" widget="badge"/>
-                                </tree>
-                            </field>
-                        </page>
                     </notebook>
                 </sheet>
                 <div class="oe_chatter">
@@ -199,7 +185,7 @@
                 <field name="name"/>
                 <field name="project_id"/>
                 <field name="task_id"/>
-                <field name="customer_id"/>
+                <field name="customer_name"/>
                 <field name="po_number"/>
                 <filter string="Draft" name="filter_draft" domain="[('acceptance_status', '=', 'draft')]"/>
                 <filter string="Diajukan ke Pelanggan" name="filter_submitted" domain="[('acceptance_status', '=', 'submitted')]"/>

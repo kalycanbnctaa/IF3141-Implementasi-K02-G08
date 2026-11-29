@@ -16,7 +16,7 @@
                             <tr>
                                 <td style="width: 24%;"><strong>Pelanggan</strong></td>
                                 <td style="width: 2%;">:</td>
-                                <td><span t-field="o.customer_id.name"/></td>
+                                <td><span t-field="o.customer_name"/></td>
                             </tr>
                             <tr>
                                 <td><strong>Proyek</strong></td>
@@ -84,22 +84,6 @@
                             </tbody>
                         </table>
 
-                        <t t-if="o.progress_photo_ids">
-                            <h5 style="font-weight: bold; margin-top: 14px;">Dokumentasi Foto Bukti Pekerjaan</h5>
-                            <div class="row">
-                                <t t-foreach="o.progress_photo_ids" t-as="photo">
-                                    <div class="col-4 mb-2 text-center">
-                                        <img t-if="photo.image_file"
-                                             t-att-src="image_data_uri(photo.image_file)"
-                                             style="max-height: 110px; max-width: 100%; border: 1px solid #ccc; padding: 2px;"/>
-                                        <div style="font-size: 10px; margin-top: 3px;">
-                                            <span t-field="photo.caption"/>
-                                        </div>
-                                    </div>
-                                </t>
-                            </div>
-                        </t>
-
                         <p class="mt-4">
                             Dengan ditandatanganinya berita acara ini, pelanggan menyatakan bahwa pekerjaan tersebut di atas
                             telah diperiksa dan diterima dengan baik.
@@ -116,7 +100,7 @@
                                 </td>
                                 <td style="width: 50%;">
                                     <strong>Pelanggan,</strong><br/>
-                                    <span t-field="o.customer_id.name"/>
+                                    <span t-field="o.customer_name"/>
                                     <div style="height: 65px;"></div>
                                     <u><strong><span t-esc="o.customer_representative or '_________________________'"/></strong></u><br/>
                                     Perwakilan Pelanggan

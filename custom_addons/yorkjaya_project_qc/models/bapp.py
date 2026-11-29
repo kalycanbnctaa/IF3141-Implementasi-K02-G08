@@ -1,9 +1,9 @@
-from odoo import api, fields, models, _
+from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
 
-class ProjectTaskStageGate(models.Model):
-    _inherit = 'project.task'
+class YorkjayaTaskStageGate(models.Model):
+    _inherit = 'yorkjaya.task'
 
     bapp_ids = fields.One2many(
         comodel_name='yorkjaya.bapp',
@@ -47,10 +47,15 @@ class ProjectTaskStageGate(models.Model):
         Memblokir proses jika ada butir wajib QC yang kosong, gagal, atau belum diverifikasi.
         """
         self.ensure_one()
+        if 'yorkjaya.qc.result' not in self.env:
+            raise UserError(_(
+                'Modul hasil Quality Control (yorkjaya.qc.result) belum terpasang. '
+                'Validasi Stage Gate QC tidak dapat dilanjutkan.'
+            ))
+
         qc_results = self.env['yorkjaya.qc.result'].search([
             ('task_id', '=', self.id),
         ])
-
         if not qc_results:
             raise UserError(_(
                 'Validasi Stage Gate QC Gagal pada task "%s":\n'
@@ -75,7 +80,9 @@ class ProjectTaskStageGate(models.Model):
                 failed_reasons.append(_('- %s: Status tidak valid') % item_label)
 
             if not item.is_verified:
-                failed_reasons.append(_('- %s: Belum ditandai Terverifikasi oleh Supervisor') % item_label)
+                failed_reasons.append(
+                    _('- %s: Belum ditandai Terverifikasi oleh Supervisor') % item_label
+                )
 
         if failed_reasons:
             raise UserError(_(
@@ -86,23 +93,22 @@ class ProjectTaskStageGate(models.Model):
         return True
 
     def write(self, vals):
-        """Mencegah perpindahan stage Kanban/Dropdown ke 'BAPP Diajukan' secara langsung
+        """Mencegah perpindahan field state ke 'bapp_submitted' / 'bapp_approved' secara langsung
         jika Stage Gate QC belum lulus 100% (FR-09 / QR-1).
         """
-        if 'stage_id' in vals:
-            new_stage = self.env['project.task.type'].browse(vals['stage_id'])
-            if new_stage.exists() and new_stage.name in ('BAPP Diajukan', 'BAPP Disetujui'):
-                for task in self:
-                    task.check_stage_gate_qc()
-                    if new_stage.name == 'BAPP Disetujui':
-                        approved_bapp = task.bapp_ids.filtered(
-                            lambda b: b.acceptance_status == 'approved'
-                        )
-                        if not approved_bapp:
-                            raise UserError(_(
-                                'Task "%s" tidak dapat dipindahkan ke tahap "BAPP Disetujui" '
-                                'sebelum dokumen BAPP bertanda tangan dicatat Disetujui.'
-                            ) % task.name)
+        target_state = vals.get('state')
+        if target_state in ('bapp_submitted', 'bapp_approved'):
+            for task in self:
+                task.check_stage_gate_qc()
+                if target_state == 'bapp_approved':
+                    approved_bapp = task.bapp_ids.filtered(
+                        lambda b: b.acceptance_status == 'approved'
+                    )
+                    if not approved_bapp:
+                        raise UserError(_(
+                            'Task "%s" tidak dapat dipindahkan ke status "BAPP Disetujui" '
+                            'sebelum dokumen BAPP bertanda tangan dicatat Disetujui.'
+                        ) % task.name)
         return super().write(vals)
 
     def action_open_or_generate_bapp(self):
@@ -149,36 +155,33 @@ class YorkjayaBapp(models.Model):
         tracking=True,
     )
     project_id = fields.Many2one(
-        comodel_name='project.project',
+        comodel_name='yorkjaya.project',
         string='Proyek',
         required=True,
         ondelete='cascade',
         tracking=True,
     )
     task_id = fields.Many2one(
-        comodel_name='project.task',
+        comodel_name='yorkjaya.task',
         string='Task Pekerjaan',
         required=True,
         ondelete='cascade',
         tracking=True,
     )
-    customer_id = fields.Many2one(
-        comodel_name='res.partner',
+    customer_name = fields.Char(
         string='Pelanggan',
-        related='project_id.partner_id',
+        compute='_compute_project_info',
         store=True,
-        readonly=True,
     )
     po_number = fields.Char(
         string='Nomor PO',
-        related='project_id.po_number',
+        compute='_compute_project_info',
         store=True,
-        readonly=True,
     )
     work_location = fields.Char(
         string='Lokasi Pekerjaan',
-        related='project_id.work_location',
-        readonly=True,
+        compute='_compute_project_info',
+        store=True,
     )
     supervisor_id = fields.Many2one(
         comodel_name='res.users',
@@ -200,7 +203,9 @@ class YorkjayaBapp(models.Model):
     work_summary = fields.Text(
         string='Uraian Penyelesaian Pekerjaan',
         required=True,
-        default=lambda self: _('Pekerjaan lapangan telah selesai dilaksanakan dan lulus pemeriksaan Quality Control internal.'),
+        default=lambda self: _(
+            'Pekerjaan lapangan telah selesai dilaksanakan dan lulus pemeriksaan Quality Control internal.'
+        ),
     )
     acceptance_status = fields.Selection(
         selection=[
@@ -236,27 +241,51 @@ class YorkjayaBapp(models.Model):
         tracking=True,
     )
 
-    # Relasi Lampiran Hasil QC & Foto Progres
+    # Lampiran Hasil QC
     qc_line_ids = fields.One2many(
         comodel_name='yorkjaya.bapp.qc.line',
         inverse_name='bapp_id',
         string='Lampiran Hasil Pemeriksaan QC',
     )
-    progress_photo_ids = fields.Many2many(
-        comodel_name='yorkjaya.progress.photo',
-        string='Lampiran Foto Bukti Pekerjaan',
-    )
-    invoice_id = fields.Many2one(
-        comodel_name='yorkjaya.invoice',
-        string='Draft / Dokumen Invoice',
-        readonly=True,
-        tracking=True,
-    )
-    followup_ids = fields.One2many(
-        comodel_name='yorkjaya.bapp.revision',
-        inverse_name='bapp_id',
-        string='Daftar Tindak Lanjut Perbaikan',
-    )
+
+    @api.depends('project_id')
+    def _compute_project_info(self):
+        """Mengambil atribut proyek secara dinamis dari yorkjaya.project tanpa KeyError."""
+        for rec in self:
+            proj = rec.project_id
+            if not proj:
+                rec.customer_name = False
+                rec.po_number = False
+                rec.work_location = False
+                continue
+
+            # Pelanggan bisa berupa Many2one (customer_id / partner_id) atau Char (customer_name)
+            if 'customer_id' in proj._fields and proj.customer_id:
+                rec.customer_name = proj.customer_id.name
+            elif 'partner_id' in proj._fields and proj.partner_id:
+                rec.customer_name = proj.partner_id.name
+            elif 'customer_name' in proj._fields:
+                rec.customer_name = proj.customer_name
+            else:
+                rec.customer_name = '-'
+
+            # Nomor PO bisa langsung di yorkjaya.project atau di relasi po_id / po_ids
+            if 'po_number' in proj._fields and proj.po_number:
+                rec.po_number = proj.po_number
+            elif 'po_id' in proj._fields and proj.po_id:
+                rec.po_number = proj.po_id.po_number
+            elif 'po_ids' in proj._fields and proj.po_ids:
+                rec.po_number = proj.po_ids[0].po_number
+            else:
+                rec.po_number = '-'
+
+            # Lokasi proyek
+            if 'location' in proj._fields and proj.location:
+                rec.work_location = proj.location
+            elif 'work_location' in proj._fields and proj.work_location:
+                rec.work_location = proj.work_location
+            else:
+                rec.work_location = '-'
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -266,34 +295,28 @@ class YorkjayaBapp(models.Model):
         return super().create(vals_list)
 
     def _populate_bapp_snapshot(self):
-        """Mengambil snapshot hasil checklist QC lulus dan foto bukti kerja dari task (UC-09)."""
+        """Mengambil snapshot hasil checklist QC lulus dari yorkjaya.task (UC-09)."""
         self.ensure_one()
         self.qc_line_ids.unlink()
 
-        qc_results = self.env['yorkjaya.qc.result'].search([
-            ('task_id', '=', self.task_id.id),
-        ])
-        line_vals = []
-        for idx, res in enumerate(qc_results, start=1):
-            line_vals.append({
-                'bapp_id': self.id,
-                'sequence': idx,
-                'item_name': res.item_name,
-                'acceptance_criteria': res.acceptance_criteria,
-                'source_type': res.source_type or 'internal',
-                'result_status': res.result_status,
-                'inspection_notes': res.inspection_notes,
-                'qc_photo_file': res.qc_photo_file,
-            })
-        if line_vals:
-            self.env['yorkjaya.bapp.qc.line'].create(line_vals)
-
-        reports = self.env['yorkjaya.progress.report'].search([
-            ('task_id', '=', self.task_id.id),
-        ])
-        photos = reports.mapped('photo_ids')
-        if photos:
-            self.progress_photo_ids = [(6, 0, photos.ids)]
+        if 'yorkjaya.qc.result' in self.env:
+            qc_results = self.env['yorkjaya.qc.result'].search([
+                ('task_id', '=', self.task_id.id),
+            ])
+            line_vals = []
+            for idx, res in enumerate(qc_results, start=1):
+                line_vals.append({
+                    'bapp_id': self.id,
+                    'sequence': idx,
+                    'item_name': res.item_name,
+                    'acceptance_criteria': res.acceptance_criteria,
+                    'source_type': getattr(res, 'source_type', 'internal') or 'internal',
+                    'result_status': res.result_status,
+                    'inspection_notes': res.inspection_notes,
+                    'qc_photo_file': getattr(res, 'qc_photo_file', False),
+                })
+            if line_vals:
+                self.env['yorkjaya.bapp.qc.line'].create(line_vals)
 
         self.work_summary = _(
             'Pekerjaan "%s" pada proyek "%s" (Nomor PO: %s) telah selesai dilaksanakan '
@@ -305,7 +328,7 @@ class YorkjayaBapp(models.Model):
         )
 
     def action_refresh_snapshot(self):
-        """Memperbarui ulang lampiran hasil QC dan foto bukti kerja pada draft BAPP."""
+        """Memperbarui ulang lampiran hasil QC pada draft BAPP."""
         for rec in self:
             if rec.acceptance_status != 'draft':
                 raise UserError(_('Lampiran BAPP hanya dapat diperbarui saat status masih Draft.'))
@@ -324,11 +347,8 @@ class YorkjayaBapp(models.Model):
                 'submission_date': fields.Date.context_today(rec),
             })
 
-            submitted_stage = self.env['project.task.type'].search([
-                ('name', '=', 'BAPP Diajukan'),
-            ], limit=1)
-            if submitted_stage:
-                rec.task_id.write({'stage_id': submitted_stage.id})
+            if 'state' in rec.task_id._fields:
+                rec.task_id.write({'state': 'bapp_submitted'})
 
             rec.message_post(
                 body=_('Dokumen BAPP <b>%s</b> telah diajukan kepada pelanggan pada tanggal %s.')
@@ -337,7 +357,7 @@ class YorkjayaBapp(models.Model):
 
     def action_record_approved(self):
         """UC-09 Langkah 8-9: Mencatat persetujuan pelanggan + unggah file BAPP TTD,
-        mengubah stage task ke 'BAPP Disetujui', dan memicu auto-generate Draft Invoice (FR-07).
+        mengubah state task ke 'bapp_approved', dan memicu auto-generate Draft Invoice (FR-07).
         """
         for rec in self:
             if rec.acceptance_status != 'submitted':
@@ -353,16 +373,14 @@ class YorkjayaBapp(models.Model):
                 'customer_response_date': resp_date,
             })
 
-            approved_stage = self.env['project.task.type'].search([
-                ('name', '=', 'BAPP Disetujui'),
-            ], limit=1)
-            if approved_stage:
-                rec.task_id.write({'stage_id': approved_stage.id})
+            if 'state' in rec.task_id._fields:
+                rec.task_id.write({'state': 'bapp_approved'})
 
-            # Memicu pembentukan Draft Invoice otomatis (integrasi ke model Orang 5)
-            if not rec.invoice_id and 'yorkjaya.invoice' in self.env:
-                invoice = self.env['yorkjaya.invoice'].create_draft_from_bapp(rec)
-                rec.invoice_id = invoice.id
+            # Integrasi otomatis ke Orang 5 (yorkjaya.invoice) jika model sudah di-merge
+            if 'yorkjaya.invoice' in self.env:
+                invoice_model = self.env['yorkjaya.invoice']
+                if hasattr(invoice_model, 'create_draft_from_bapp'):
+                    invoice_model.create_draft_from_bapp(rec)
 
             rec.message_post(
                 body=_(
@@ -372,7 +390,7 @@ class YorkjayaBapp(models.Model):
 
     def action_record_rejected(self):
         """UC-09 Alternatif 7a -> UC-10: Mencatat penolakan BAPP oleh pelanggan,
-        mengembalikan task ke stage 'Pengerjaan', dan membentuk daftar butir perbaikan.
+        mengembalikan state task ke 'in_progress' (Pengerjaan), dan membentuk daftar butir perbaikan.
         """
         for rec in self:
             if rec.acceptance_status != 'submitted':
@@ -390,21 +408,19 @@ class YorkjayaBapp(models.Model):
                 'customer_response_date': resp_date,
             })
 
-            # Kembalikan task ke tahap Pengerjaan (STD & UC-10)
-            in_progress_stage = self.env['project.task.type'].search([
-                ('name', '=', 'Pengerjaan'),
-            ], limit=1)
-            if in_progress_stage:
-                rec.task_id.write({'stage_id': in_progress_stage.id})
+            # Kembalikan task ke tahap Pengerjaan (in_progress)
+            if 'state' in rec.task_id._fields:
+                rec.task_id.write({'state': 'in_progress'})
 
             # Reset verifikasi QC agar wajib dilakukan QC ulang setelah perbaikan
-            qc_items = self.env['yorkjaya.qc.result'].search([
-                ('task_id', '=', rec.task_id.id),
-            ])
-            if qc_items:
-                qc_items.write({'is_verified': False})
+            if 'yorkjaya.qc.result' in self.env:
+                qc_items = self.env['yorkjaya.qc.result'].search([
+                    ('task_id', '=', rec.task_id.id),
+                ])
+                if qc_items:
+                    qc_items.write({'is_verified': False})
 
-            # Bentuk daftar butir perbaikan per baris catatan penolakan (UC-10)
+            # Integrasi otomatis ke Orang 5 (yorkjaya.bapp.revision) jika model sudah di-merge
             if 'yorkjaya.bapp.revision' in self.env:
                 lines = [line.strip() for line in rec.rejection_notes.splitlines() if line.strip()]
                 for item_desc in lines:

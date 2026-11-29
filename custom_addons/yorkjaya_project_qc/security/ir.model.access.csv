@@ -1,5 +1,21 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_yorkjaya_project_user,yorkjaya.project user,model_yorkjaya_project,group_yorkjaya_user,1,0,0,0
-access_yorkjaya_project_manager,yorkjaya.project manager,model_yorkjaya_project,group_yorkjaya_manager,1,1,1,1
-access_yorkjaya_task_user,yorkjaya.task user,model_yorkjaya_task,group_yorkjaya_user,1,1,0,0
-access_yorkjaya_task_manager,yorkjaya.task manager,model_yorkjaya_task,group_yorkjaya_manager,1,1,1,1
+access_yorkjaya_project_supervisor,yorkjaya.project.supervisor,model_yorkjaya_project,group_yorkjaya_supervisor,1,0,0,0
+access_yorkjaya_project_manager,yorkjaya.project.manager,model_yorkjaya_project,group_yorkjaya_manager,1,1,1,1
+access_yorkjaya_project_director,yorkjaya.project.director,model_yorkjaya_project,group_yorkjaya_director,1,1,0,0
+access_yorkjaya_project_finance,yorkjaya.project.finance,model_yorkjaya_project,group_yorkjaya_finance,1,0,0,0
+access_yorkjaya_project_admin,yorkjaya.project.admin,model_yorkjaya_project,group_yorkjaya_admin,1,1,1,1
+access_yorkjaya_task_supervisor,yorkjaya.task.supervisor,model_yorkjaya_task,group_yorkjaya_supervisor,1,1,0,0
+access_yorkjaya_task_manager,yorkjaya.task.manager,model_yorkjaya_task,group_yorkjaya_manager,1,1,1,1
+access_yorkjaya_task_director,yorkjaya.task.director,model_yorkjaya_task,group_yorkjaya_director,1,0,0,0
+access_yorkjaya_task_finance,yorkjaya.task.finance,model_yorkjaya_task,group_yorkjaya_finance,1,0,0,0
+access_yorkjaya_task_admin,yorkjaya.task.admin,model_yorkjaya_task,group_yorkjaya_admin,1,1,1,1
+access_yorkjaya_bapp_supervisor,yorkjaya.bapp.supervisor,model_yorkjaya_bapp,group_yorkjaya_supervisor,1,1,1,0
+access_yorkjaya_bapp_manager,yorkjaya.bapp.manager,model_yorkjaya_bapp,group_yorkjaya_manager,1,1,1,1
+access_yorkjaya_bapp_finance,yorkjaya.bapp.finance,model_yorkjaya_bapp,group_yorkjaya_finance,1,0,0,0
+access_yorkjaya_bapp_director,yorkjaya.bapp.director,model_yorkjaya_bapp,group_yorkjaya_director,1,0,0,0
+access_yorkjaya_bapp_admin,yorkjaya.bapp.admin,model_yorkjaya_bapp,group_yorkjaya_admin,1,1,1,1
+access_yorkjaya_bapp_qc_line_supervisor,yorkjaya.bapp.qc.line.supervisor,model_yorkjaya_bapp_qc_line,group_yorkjaya_supervisor,1,1,1,0
+access_yorkjaya_bapp_qc_line_manager,yorkjaya.bapp.qc.line.manager,model_yorkjaya_bapp_qc_line,group_yorkjaya_manager,1,1,1,1
+access_yorkjaya_bapp_qc_line_finance,yorkjaya.bapp.qc.line.finance,model_yorkjaya_bapp_qc_line,group_yorkjaya_finance,1,0,0,0
+access_yorkjaya_bapp_qc_line_director,yorkjaya.bapp.qc.line.director,model_yorkjaya_bapp_qc_line,group_yorkjaya_director,1,0,0,0
+access_yorkjaya_bapp_qc_line_admin,yorkjaya.bapp.qc.line.admin,model_yorkjaya_bapp_qc_line,group_yorkjaya_admin,1,1,1,1
