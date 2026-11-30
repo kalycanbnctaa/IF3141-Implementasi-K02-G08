@@ -12,3 +12,5 @@ from . import bapp
 # Orang 5 (BAPP Digital & Serah Terima)
 
 # Orang 6 (Penagihan & Dashboard)
+from . import notification_cron
+from . import project_dashboard

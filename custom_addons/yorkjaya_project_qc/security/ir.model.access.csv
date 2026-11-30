@@ -19,3 +19,4 @@ access_yorkjaya_bapp_qc_line_manager,yorkjaya.bapp.qc.line.manager,model_yorkjay
 access_yorkjaya_bapp_qc_line_finance,yorkjaya.bapp.qc.line.finance,model_yorkjaya_bapp_qc_line,group_yorkjaya_finance,1,0,0,0
 access_yorkjaya_bapp_qc_line_director,yorkjaya.bapp.qc.line.director,model_yorkjaya_bapp_qc_line,group_yorkjaya_director,1,0,0,0
 access_yorkjaya_bapp_qc_line_admin,yorkjaya.bapp.qc.line.admin,model_yorkjaya_bapp_qc_line,group_yorkjaya_admin,1,1,1,1
+access_yorkjaya_director_note_wizard_director,yorkjaya.director.note.wizard.director,model_yorkjaya_director_note_wizard,group_yorkjaya_director,1,1,1,1
