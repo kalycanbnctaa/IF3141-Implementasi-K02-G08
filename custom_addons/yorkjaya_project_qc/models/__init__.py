@@ -6,6 +6,8 @@ from . import task_assignment
 from . import progress_report
 
 # Orang 3 (Checklist & Inspeksi QC)
+from . import qc_template
+from . import qc_result
 
 # Orang 4 (Tindak Lanjut & Re-inspeksi QC)
 from . import bapp
