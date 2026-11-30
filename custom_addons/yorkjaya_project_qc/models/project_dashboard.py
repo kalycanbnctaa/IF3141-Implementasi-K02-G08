@@ -1,5 +1,4 @@
 """F-12 / FR-08 / UC-12: Dashboard Pemantauan Proyek dan Arahan Direktur.
-
 Semua field ringkasan bersifat ``store=True`` agar dapat dipakai di view
 Graph/Pivot dan halaman dashboard tetap cepat dibuka (QR-4).
 Nominal kontrak/penagihan sengaja tidak ditampilkan (kerahasiaan & skenario uji II.1.8).
@@ -53,7 +52,6 @@ class YorkjayaProjectDashboard(models.Model):
         compute="_compute_dashboard_status",
         store=True,
     )
-
     director_notes = fields.Text(string="Arahan Direktur", readonly=True, copy=False)
     has_director_note = fields.Boolean(
         string="Ada Arahan Direktur", compute="_compute_has_director_note", store=True
@@ -70,9 +68,16 @@ class YorkjayaProjectDashboard(models.Model):
             project.dashboard_progress = sum(tasks.mapped("progress_percent")) / len(tasks) if tasks else 0.0
             project.overdue_task_count = len(tasks.filtered("is_overdue"))
             project.qc_pending_count = len(tasks.filtered(lambda t: t.state == "qc_ready"))
-            project.qc_passed_count = len(tasks.filtered(lambda t: t.state == "approved"))
+            project.qc_passed_count = len(
+                tasks.filtered(lambda t: t.state in ("approved", "bapp_submitted", "bapp_approved"))
+            )
 
-    @api.depends("state")
+    @api.depends(
+        "state",
+        "bapp_ids.acceptance_status",
+        "bapp_ids.revision_count",
+        "invoice_ids.state",
+    )
     def _compute_billing_summary(self):
         for project in self:
             project.bapp_status = project._ymb_get_bapp_status()
@@ -81,7 +86,13 @@ class YorkjayaProjectDashboard(models.Model):
             project.invoice_posted_count = counts["posted"]
             project.invoice_paid_count = counts["paid"]
 
-    @api.depends("deadline_date", "state", "overdue_task_count", "bapp_status")
+    @api.depends(
+        "deadline_date",
+        "state",
+        "overdue_task_count",
+        "bapp_status",
+        "bapp_revision_ids.fix_status",
+    )
     def _compute_dashboard_status(self):
         today = self.env["yorkjaya.task"]._ymb_today()
         for project in self:
@@ -106,9 +117,15 @@ class YorkjayaProjectDashboard(models.Model):
         for project in self:
             project.has_director_note = bool(project.director_notes)
 
-
+    # ------------------------------------------------------------------
+    # Integrasi BAPP, Revisi BAPP, & Invoice (Orang 4 & Orang 5)
+    # ------------------------------------------------------------------
     def _ymb_get_bapp_status(self):
         self.ensure_one()
+        bapps = self.bapp_ids.filtered(lambda b: b.acceptance_status != "draft")
+        if bapps:
+            latest = bapps.sorted(key=lambda b: (b.revision_count, b.id), reverse=True)[0]
+            return latest.acceptance_status
         if self.state == "bapp_submitted":
             return "submitted"
         if self.state in FINISHED_PROJECT_STATES:
@@ -117,15 +134,19 @@ class YorkjayaProjectDashboard(models.Model):
 
     def _ymb_get_invoice_counts(self):
         self.ensure_one()
+        invoices = self.invoice_ids.sudo()
+        if not invoices and self.state == "done":
+            return {"draft": 0, "posted": 0, "paid": 1}
         return {
-            "draft": 0,
-            "posted": 1 if self.state == "invoiced" else 0,
-            "paid": 1 if self.state == "done" else 0,
+            "draft": len(invoices.filtered(lambda inv: inv.state == "draft")),
+            "posted": len(invoices.filtered(lambda inv: inv.state == "posted")),
+            "paid": len(invoices.filtered(lambda inv: inv.state == "paid")),
         }
 
     def _ymb_needs_fix(self):
         self.ensure_one()
-        return self.bapp_status == "rejected"
+        has_open_revision = any(rev.fix_status != "verified" for rev in self.bapp_revision_ids)
+        return self.bapp_status == "rejected" or has_open_revision
 
     @api.model
     def _ymb_refresh_dashboard(self):
