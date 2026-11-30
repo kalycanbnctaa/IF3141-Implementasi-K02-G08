@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F-03 & F-04 (FR-06 & FR-04 / L-07 & L-08): Progres Harian, Galeri Foto, & Proteksi UI -->
+<odoo>
+    <!-- Tree View Daftar Laporan Progres Harian -->
+    <record id="yorkjaya_progress_report_view_tree" model="ir.ui.view">
+        <field name="name">yorkjaya.progress.report.tree</field>
+        <field name="model">yorkjaya.progress.report</field>
+        <field name="arch" type="xml">
+            <tree string="Daftar Laporan Progres Harian">
+                <field name="code"/>
+                <field name="report_date"/>
+                <field name="submitted_at" optional="show"/>
+                <field name="project_id"/>
+                <field name="task_id"/>
+                <field name="name"/>
+                <field name="supervisor_id"/>
+                <field name="progress_percent" widget="progressbar"/>
+                <field name="technician_present_count"/>
+                <field name="photo_count"/>
+                <field name="is_delayed_sync" optional="show"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- Form View Input Laporan Progres Harian (L-07) -->
+    <record id="yorkjaya_progress_report_view_form" model="ir.ui.view">
+        <field name="name">yorkjaya.progress.report.form</field>
+        <field name="model">yorkjaya.progress.report</field>
+        <field name="arch" type="xml">
+            <form string="Laporan Progres Harian">
+                <sheet>
+                    <widget name="web_ribbon" title="Delay Sync" bg_color="text-bg-warning"
+                            invisible="not is_delayed_sync"/>
+                    <div class="oe_title">
+                        <span class="o_form_label">Laporan Progres Harian</span>
+                        <h1>
+                            <field name="code" readonly="1"/>
+                        </h1>
+                        <h2>
+                            <field name="name" placeholder="Contoh: Pemasangan Pipa Chiller Lantai 2 - Hari ke-3"/>
+                        </h2>
+                    </div>
+                    <group>
+                        <group string="Informasi Pekerjaan &amp; Pengisi">
+                            <field name="task_id" domain="[('state', '=', 'working')]"/>
+                            <field name="project_id"/>
+                            <field name="supervisor_id" readonly="1"/>
+                            <field name="report_date"/>
+                            <field name="submitted_at" readonly="1"/>
+                        </group>
+                        <group string="Capaian &amp; Kehadiran Lapangan">
+                            <field name="progress_percent"/>
+                            <field name="technician_present_count"/>
+                            <field name="photo_count" readonly="1"/>
+                            <field name="is_delayed_sync"/>
+                            <field name="delay_sync_note" invisible="not is_delayed_sync"
+                                   placeholder="Contoh: Dicatat manual di basement mall pukul 14:00, diunggah saat keluar area"/>
+                        </group>
+                    </group>
+                    <group string="Uraian Pekerjaan &amp; Kendala">
+                        <field name="activity_description"
+                               placeholder="Jelaskan aktivitas teknis yang telah dikerjakan tim hari ini..."/>
+                        <field name="field_issue"
+                               placeholder="Catat kendala lapangan jika ada (akses lokasi, material, dsb.)..."/>
+                    </group>
+                    <notebook>
+                        <page string="Foto Bukti Kerja (Wajib Min. 1)" name="progress_photos">
+                            <field name="photo_ids">
+                                <tree editable="bottom">
+                                    <field name="photo_stage"/>
+                                    <field name="caption"/>
+                                    <field name="image" filename="image_filename" widget="image" options="{'size': [80, 80]}"/>
+                                    <field name="image_filename" column_invisible="True"/>
+                                    <field name="uploaded_at" readonly="1"/>
+                                </tree>
+                                <form string="Foto Bukti Kerja">
+                                    <group>
+                                        <group>
+                                            <field name="photo_stage"/>
+                                            <field name="caption"/>
+                                            <field name="uploaded_at" readonly="1"/>
+                                        </group>
+                                        <group>
+                                            <field name="image" filename="image_filename" widget="image"/>
+                                            <field name="image_filename" invisible="1"/>
+                                        </group>
+                                    </group>
+                                </form>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <!-- Search View Laporan Progres Harian -->
+    <record id="yorkjaya_progress_report_view_search" model="ir.ui.view">
+        <field name="name">yorkjaya.progress.report.search</field>
+        <field name="model">yorkjaya.progress.report</field>
+        <field name="arch" type="xml">
+            <search string="Cari Laporan Progres Harian">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="task_id"/>
+                <field name="project_id"/>
+                <field name="supervisor_id"/>
+                <filter name="filter_my_reports" string="Laporan Saya"
+                        domain="[('supervisor_id', '=', uid)]"/>
+                <filter name="filter_delayed_sync" string="Input Tertunda (Delay Sync)"
+                        domain="[('is_delayed_sync', '=', True)]"/>
+                <filter name="filter_has_issue" string="Ada Kendala Lapangan"
+                        domain="[('field_issue', '!=', False)]"/>
+                <group expand="0" string="Kelompokkan Berdasarkan">
+                    <filter name="group_project" string="Proyek / PO" context="{'group_by': 'project_id'}"/>
+                    <filter name="group_task" string="Paket Pekerjaan" context="{'group_by': 'task_id'}"/>
+                    <filter name="group_supervisor" string="Supervisor Pengisi" context="{'group_by': 'supervisor_id'}"/>
+                    <filter name="group_report_date" string="Tanggal Laporan" context="{'group_by': 'report_date'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- Window Action Laporan Progres Harian -->
+    <record id="yorkjaya_progress_report_action" model="ir.actions.act_window">
+        <field name="name">Laporan Progres Harian</field>
+        <field name="res_model">yorkjaya.progress.report</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="yorkjaya_progress_report_view_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Catat Laporan Progres Harian pertama</p>
+            <p>Unggah perkembangan pekerjaan lapangan harian, jumlah teknisi hadir, kendala, serta minimal 1 foto bukti kerja.</p>
+        </field>
+    </record>
+
+    <!-- Inherit Form Task: Tombol Isi Progres + Tab Riwayat Progres & Galeri Foto (L-08) -->
+    <record id="yorkjaya_task_view_form_inherit_progress" model="ir.ui.view">
+        <field name="name">yorkjaya.task.form.inherit.progress</field>
+        <field name="model">yorkjaya.task</field>
+        <field name="inherit_id" ref="yorkjaya_project_qc.yorkjaya_task_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_create_progress_report"
+                        string="Isi Progres Harian"
+                        type="object"
+                        class="btn-secondary"
+                        invisible="state != 'working'"
+                        groups="yorkjaya_project_qc.group_yorkjaya_supervisor"/>
+            </xpath>
+            <xpath expr="//sheet/div[hasclass('oe_title')]" position="before">
+                <div class="oe_button_box" name="button_box">
+                    <button name="action_open_progress_reports"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-camera">
+                        <field name="progress_report_count" widget="statinfo" string="Progres Harian"/>
+                    </button>
+                </div>
+            </xpath>
+            <xpath expr="//sheet/group[1]" position="after">
+                <notebook name="task_notebook">
+                    <page string="Laporan Progres Harian" name="progress_reports">
+                        <field name="progress_report_ids" readonly="1">
+                            <tree>
+                                <field name="code"/>
+                                <field name="report_date"/>
+                                <field name="submitted_at"/>
+                                <field name="name"/>
+                                <field name="supervisor_id"/>
+                                <field name="progress_percent" widget="progressbar"/>
+                                <field name="technician_present_count"/>
+                                <field name="field_issue"/>
+                                <field name="photo_count"/>
+                                <field name="is_delayed_sync"/>
+                            </tree>
+                        </field>
+                    </page>
+                    <page string="Galeri Foto Bukti Kerja" name="progress_photos">
+                        <field name="progress_photo_ids" readonly="1" mode="kanban">
+                            <kanban create="false">
+                                <field name="id"/>
+                                <field name="photo_stage"/>
+                                <field name="caption"/>
+                                <field name="uploaded_at"/>
+                                <field name="image"/>
+                                <templates>
+                                    <t t-name="kanban-box">
+                                        <div class="oe_kanban_global_click o_kanban_card">
+                                            <div class="o_kanban_image mb-2">
+                                                <img t-att-src="kanban_image('yorkjaya.progress.photo', 'image', record.id.raw_value)"
+                                                     alt="Foto Bukti Kerja"
+                                                     class="img-fluid rounded"
+                                                     style="max-height: 140px; object-fit: cover;"/>
+                                            </div>
+                                            <div class="oe_kanban_details">
+                                                <strong><field name="caption"/></strong>
+                                                <div class="mt-1">
+                                                    <field name="photo_stage" widget="badge"
+                                                           decoration-info="photo_stage == 'before'"
+                                                           decoration-warning="photo_stage == 'during'"
+                                                           decoration-success="photo_stage == 'after'"/>
+                                                </div>
+                                                <div class="text-muted small mt-1">
+                                                    <field name="uploaded_at"/>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </t>
+                                </templates>
+                            </kanban>
+                        </field>
+                    </page>
+                </notebook>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Inherit Form Project: Batasi tombol aksi operasional proyek hanya untuk Manager/Admin (FR-06) -->
+    <record id="yorkjaya_project_view_form_inherit_security" model="ir.ui.view">
+        <field name="name">yorkjaya.project.form.inherit.security</field>
+        <field name="model">yorkjaya.project</field>
+        <field name="inherit_id" ref="yorkjaya_project_qc.yorkjaya_project_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/button[@name='action_start_project']" position="attributes">
+                <attribute name="groups">yorkjaya_project_qc.group_yorkjaya_manager,yorkjaya_project_qc.group_yorkjaya_admin</attribute>
+            </xpath>
+            <xpath expr="//header/button[@name='action_submit_qc']" position="attributes">
+                <attribute name="groups">yorkjaya_project_qc.group_yorkjaya_manager,yorkjaya_project_qc.group_yorkjaya_admin</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>

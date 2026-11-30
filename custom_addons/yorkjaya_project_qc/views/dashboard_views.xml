@@ -237,7 +237,11 @@
         <field name="res_model">yorkjaya.project</field>
         <field name="view_mode">kanban,graph,pivot,tree,form</field>
         <field name="search_view_id" ref="yorkjaya_project_dashboard_view_search"/>
-        <field name="groups_id" eval="[(4, ref('group_yorkjaya_manager'))]"/>
+        <field name="groups_id" eval="[
+            (4, ref('group_yorkjaya_manager')),
+            (4, ref('group_yorkjaya_director')),
+            (4, ref('group_yorkjaya_admin')),
+        ]"/>
         <field name="view_ids" eval="[(5, 0, 0),
             (0, 0, {'view_mode': 'kanban', 'view_id': ref('yorkjaya_project_dashboard_view_kanban')}),
             (0, 0, {'view_mode': 'graph', 'view_id': ref('yorkjaya_project_dashboard_view_graph')}),
