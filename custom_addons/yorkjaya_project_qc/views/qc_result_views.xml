@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F-07 / FR-02 / UC-07: L-13 Daftar Task Pemeriksaan QC & L-14 Checklist QC pada Task (PIC: Orang 3) -->
+<odoo>
+    <!-- L-14: Tab Checklist QC pada formulir task -->
+    <record id="yorkjaya_task_view_form_inherit_qc" model="ir.ui.view">
+        <field name="name">yorkjaya.task.form.inherit.qc</field>
+        <field name="model">yorkjaya.task</field>
+        <field name="inherit_id" ref="yorkjaya_project_qc.yorkjaya_task_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/field[@name='state']" position="before">
+                <button name="action_complete_qc" type="object" string="Selesaikan Pemeriksaan QC"
+                        class="btn-primary" invisible="state != 'qc_ready'"
+                        groups="yorkjaya_project_qc.group_yorkjaya_supervisor"/>
+                <button name="action_apply_qc_template" type="object" string="Terapkan Template QC"
+                        invisible="state not in ('assigned', 'working', 'qc_ready')"
+                        groups="yorkjaya_project_qc.group_yorkjaya_supervisor"/>
+            </xpath>
+            <xpath expr="//field[@name='project_id']" position="after">
+                <field name="project_work_type" invisible="1"/>
+                <field name="qc_template_id" options="{'no_create': True}"
+                       readonly="state not in ('assigned', 'working', 'qc_ready')"/>
+            </xpath>
+            <xpath expr="//sheet" position="inside">
+                <notebook>
+                    <page string="Checklist QC" name="qc_checklist">
+                        <group>
+                            <group>
+                                <field name="qc_status" widget="badge"
+                                       decoration-muted="qc_status == 'none'"
+                                       decoration-warning="qc_status == 'in_progress'"
+                                       decoration-danger="qc_status == 'needs_fix'"
+                                       decoration-success="qc_status == 'passed'"/>
+                                <field name="qc_round"/>
+                            </group>
+                            <group>
+                                <label for="qc_mandatory_passed_count" string="Butir Wajib Lulus"/>
+                                <div class="o_row">
+                                    <field name="qc_mandatory_passed_count" class="oe_inline"/>
+                                    <span>/</span>
+                                    <field name="qc_mandatory_count" class="oe_inline"/>
+                                </div>
+                                <field name="qc_item_count"/>
+                            </group>
+                        </group>
+                        <div class="alert alert-info mb-2" role="alert" invisible="state == 'qc_ready'">
+                            Hasil QC hanya dapat diisi saat task berstatus <b>Siap QC</b>.
+                            Kriteria khusus PO dapat ditambahkan sebagai baris baru dengan Sumber Standar "Kriteria Khusus PO".
+                        </div>
+                        <field name="qc_result_ids" context="{'default_source_type': 'po_special'}">
+                            <tree editable="bottom"
+                                  decoration-danger="result_status == 'fail'"
+                                  decoration-success="result_status == 'pass' and is_verified">
+                                <field name="sequence" widget="handle"/>
+                                <field name="template_line_id" column_invisible="True"/>
+                                <field name="item_name" readonly="template_line_id"/>
+                                <field name="acceptance_criteria" readonly="template_line_id"/>
+                                <field name="source_type" readonly="template_line_id"/>
+                                <field name="is_mandatory" readonly="template_line_id"/>
+                                <field name="result_status"
+                                       readonly="parent.state != 'qc_ready'"
+                                       decoration-success="result_status == 'pass'"
+                                       decoration-danger="result_status == 'fail'"/>
+                                <field name="inspection_notes" readonly="parent.state != 'qc_ready'"/>
+                                <field name="qc_photo_filename" column_invisible="True"/>
+                                <field name="qc_photo_file" widget="binary" filename="qc_photo_filename"
+                                       readonly="parent.state != 'qc_ready'"/>
+                                <field name="is_verified" widget="boolean_toggle"
+                                       readonly="parent.state != 'qc_ready' or result_status == 'pending'"/>
+                                <field name="verified_by_id" optional="hide"/>
+                                <field name="verified_at" optional="hide"/>
+                            </tree>
+                        </field>
+                    </page>
+                </notebook>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Kolom Status QC pada tab Daftar Penugasan di formulir Proyek -->
+    <record id="yorkjaya_project_view_form_inherit_qc" model="ir.ui.view">
+        <field name="name">yorkjaya.project.form.inherit.qc</field>
+        <field name="model">yorkjaya.project</field>
+        <field name="inherit_id" ref="yorkjaya_project_qc.yorkjaya_project_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='task_ids']/tree/field[@name='state']" position="after">
+                <field name="qc_status" widget="badge" optional="show"
+                       decoration-warning="qc_status == 'in_progress'"
+                       decoration-danger="qc_status == 'needs_fix'"
+                       decoration-success="qc_status == 'passed'"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- L-13: Daftar Task Pemeriksaan QC -->
+    <record id="yorkjaya_task_view_tree_qc" model="ir.ui.view">
+        <field name="name">yorkjaya.task.tree.qc</field>
+        <field name="model">yorkjaya.task</field>
+        <field name="priority">20</field>
+        <field name="arch" type="xml">
+            <tree string="Pemeriksaan QC" create="0"
+                  decoration-danger="qc_status == 'needs_fix'"
+                  decoration-success="qc_status == 'passed'">
+                <field name="code"/>
+                <field name="project_id"/>
+                <field name="name"/>
+                <field name="supervisor_id" widget="many2one_avatar_user"/>
+                <field name="qc_template_id" optional="show"/>
+                <field name="qc_round" optional="hide"/>
+                <field name="qc_mandatory_passed_count" string="Wajib Lulus"/>
+                <field name="qc_mandatory_count" string="Total Wajib"/>
+                <field name="state" widget="badge"/>
+                <field name="qc_status" widget="badge"
+                       decoration-warning="qc_status == 'in_progress'"
+                       decoration-danger="qc_status == 'needs_fix'"
+                       decoration-success="qc_status == 'passed'"/>
+                <field name="bapp_status" widget="badge" optional="show"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="yorkjaya_task_view_search_inherit_qc" model="ir.ui.view">
+        <field name="name">yorkjaya.task.search.inherit.qc</field>
+        <field name="model">yorkjaya.task</field>
+        <field name="inherit_id" ref="yorkjaya_project_qc.yorkjaya_task_view_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='filter_qc_ready']" position="after">
+                <separator/>
+                <filter name="filter_qc_needs_fix" string="QC Perlu Perbaikan" domain="[('qc_status', '=', 'needs_fix')]"/>
+                <filter name="filter_qc_passed" string="QC Lulus" domain="[('qc_status', '=', 'passed')]"/>
+                <filter name="filter_my_tasks" string="Tugas Saya" domain="[('supervisor_id', '=', uid)]"/>
+            </xpath>
+            <xpath expr="//filter[@name='group_state']" position="after">
+                <filter name="group_qc_status" string="Status QC" context="{'group_by': 'qc_status'}"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="yorkjaya_task_qc_action" model="ir.actions.act_window">
+        <field name="name">Pemeriksaan QC</field>
+        <field name="res_model">yorkjaya.task</field>
+        <field name="view_mode">tree,form</field>
+        <field name="domain">[('state', 'in', ('working', 'qc_ready', 'bapp_submitted'))]</field>
+        <field name="context">{'search_default_filter_qc_ready': 1}</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'tree', 'view_id': ref('yorkjaya_task_view_tree_qc')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('yorkjaya_project_qc.yorkjaya_task_view_form')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Belum ada task yang siap diperiksa</p>
+            <p>Task muncul di sini setelah berstatus Sedang Dikerjakan / Siap QC. Buka task lalu isi tab Checklist QC.</p>
+        </field>
+    </record>
+
+    <!-- Rekap seluruh butir hasil QC (Manager / Direktur) -->
+    <record id="yorkjaya_qc_result_view_tree" model="ir.ui.view">
+        <field name="name">yorkjaya.qc.result.tree</field>
+        <field name="model">yorkjaya.qc.result</field>
+        <field name="arch" type="xml">
+            <tree string="Hasil Pemeriksaan QC" create="0" edit="0"
+                  decoration-danger="result_status == 'fail'"
+                  decoration-success="result_status == 'pass' and is_verified">
+                <field name="project_id"/>
+                <field name="task_id"/>
+                <field name="item_name"/>
+                <field name="source_type" widget="badge" optional="show"/>
+                <field name="is_mandatory"/>
+                <field name="result_status" widget="badge"
+                       decoration-success="result_status == 'pass'"
+                       decoration-danger="result_status == 'fail'"/>
+                <field name="is_verified"/>
+                <field name="verified_by_id" optional="show"/>
+                <field name="verified_at" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="yorkjaya_qc_result_view_form" model="ir.ui.view">
+        <field name="name">yorkjaya.qc.result.form</field>
+        <field name="model">yorkjaya.qc.result</field>
+        <field name="arch" type="xml">
+            <form string="Butir Hasil QC" create="0">
+                <sheet>
+                    <group>
+                        <group string="Butir Pemeriksaan">
+                            <field name="task_id" readonly="1"/>
+                            <field name="project_id"/>
+                            <field name="template_line_id" invisible="1"/>
+                            <field name="item_name" readonly="template_line_id"/>
+                            <field name="acceptance_criteria" readonly="template_line_id"/>
+                            <field name="source_type" readonly="template_line_id"/>
+                            <field name="is_mandatory" readonly="template_line_id"/>
+                        </group>
+                        <group string="Hasil &amp; Verifikasi">
+                            <field name="result_status"/>
+                            <field name="inspection_notes"/>
+                            <field name="qc_photo_filename" invisible="1"/>
+                            <field name="qc_photo_file" widget="image" options="{'size': [240, 240]}"/>
+                            <field name="is_verified" readonly="result_status == 'pending'"/>
+                            <field name="verified_by_id"/>
+                            <field name="verified_at"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="yorkjaya_qc_result_view_search" model="ir.ui.view">
+        <field name="name">yorkjaya.qc.result.search</field>
+        <field name="model">yorkjaya.qc.result</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="item_name"/>
+                <field name="task_id"/>
+                <field name="project_id"/>
+                <filter name="filter_fail" string="Gagal" domain="[('result_status', '=', 'fail')]"/>
+                <filter name="filter_pending" string="Belum Diperiksa" domain="[('result_status', '=', 'pending')]"/>
+                <filter name="filter_unverified" string="Belum Terverifikasi" domain="[('is_verified', '=', False)]"/>
+                <filter name="filter_mandatory" string="Wajib" domain="[('is_mandatory', '=', True)]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_project" string="Proyek" context="{'group_by': 'project_id'}"/>
+                    <filter name="group_task" string="Task" context="{'group_by': 'task_id'}"/>
+                    <filter name="group_result" string="Hasil" context="{'group_by': 'result_status'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="yorkjaya_qc_result_action" model="ir.actions.act_window">
+        <field name="name">Rekap Hasil QC</field>
+        <field name="res_model">yorkjaya.qc.result</field>
+        <field name="view_mode">tree,form</field>
+        <field name="context">{'search_default_group_task': 1}</field>
+    </record>
+</odoo>

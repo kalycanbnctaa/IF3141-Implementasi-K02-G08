@@ -24,6 +24,30 @@
               parent="menu_yorkjaya_operations"
               action="yorkjaya_task_action"
               sequence="20"/>
+    <!-- Orang 3 (Checklist & Inspeksi QC) -->
+    <menuitem id="menu_yorkjaya_qc_tasks"
+              name="Pemeriksaan QC"
+              parent="menu_yorkjaya_operations"
+              action="yorkjaya_task_qc_action"
+              groups="group_yorkjaya_supervisor"
+              sequence="30"/>
+    <menuitem id="menu_yorkjaya_qc_results"
+              name="Rekap Hasil QC"
+              parent="menu_yorkjaya_operations"
+              action="yorkjaya_qc_result_action"
+              groups="group_yorkjaya_manager"
+              sequence="35"/>
+    <menuitem id="menu_yorkjaya_config"
+              name="Konfigurasi"
+              parent="menu_yorkjaya_root"
+              groups="group_yorkjaya_manager"
+              sequence="90"/>
+    <menuitem id="menu_yorkjaya_qc_templates"
+              name="Template Checklist QC"
+              parent="menu_yorkjaya_config"
+              action="yorkjaya_qc_template_action"
+              sequence="10"/>
+    <!-- /Orang 3 -->
     <menuitem id="menu_yorkjaya_bapp"
               name="BAPP"
               parent="menu_yorkjaya_root"

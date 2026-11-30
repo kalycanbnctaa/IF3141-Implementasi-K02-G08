@@ -5,6 +5,8 @@ from . import task_assignment
 # Orang 2 (Security & Master Data)
 
 # Orang 3 (Checklist & Inspeksi QC)
+from . import qc_template
+from . import qc_result
 
 # Orang 4 (Tindak Lanjut & Re-inspeksi QC)
 from . import bapp
