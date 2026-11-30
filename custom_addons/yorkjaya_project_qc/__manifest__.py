@@ -19,12 +19,16 @@
         "views/task_views.xml",
         "views/notification_views.xml",
         "views/bapp_views.xml",
+        "views/bapp_revision_views.xml",
+        "views/invoice_views.xml",
         # --- Tambahkan views baru di atas baris ini ---
         # 4. Wizard & Report PDF
         "wizard/director_note_wizard_views.xml",
         "views/dashboard_views.xml",
         "report/bapp_report.xml",
         "report/bapp_report_template.xml",
+        "report/invoice_report_template.xml",
+        "report/invoice_report.xml",
         # --- Tambahkan wizard & report di atas baris ini ---
         # 5. Menu Utama (Wajib paling akhir)
         "views/menus.xml",

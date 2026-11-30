@@ -27,18 +27,26 @@ class TestStageGateBapp(TransactionCase):
                 "project_id": cls.project.id,
                 "supervisor_id": cls.env.user.id,
                 "deadline_date": today + timedelta(days=7),
-                "state": "qc_ready",
+                "progress_percent": 80.0,
+                "state": "working",
             }
         )
 
     def test_01_stage_gate_blocks_when_qc_missing_or_failed(self):
         """FR-09: Memastikan pengajuan BAPP diblokir jika QC belum ada / belum lulus."""
+        self.task.write({"progress_percent": 80.0, "state": "working"})
+
         with self.assertRaises(UserError):
             self.task.action_open_or_generate_bapp()
         with self.assertRaises(UserError):
             self.task.write({"state": "bapp_submitted"})
 
+        self.task.write({"progress_percent": 100.0, "state": "qc_ready"})
+
         if "yorkjaya.qc.result" in self.env:
+            with self.assertRaises(UserError):
+                self.task.action_open_or_generate_bapp()
+
             qc_item = self.env["yorkjaya.qc.result"].create(
                 {
                     "task_id": self.task.id,
@@ -54,28 +62,33 @@ class TestStageGateBapp(TransactionCase):
 
             # Luluskan dan verifikasi item QC -> BAPP dapat dibuat & diajukan
             qc_item.write({"result_status": "pass", "is_verified": True})
-            action = self.task.action_open_or_generate_bapp()
-            bapp = self.env["yorkjaya.bapp"].browse(action["res_id"])
-            self.assertTrue(bapp.exists())
-            self.assertEqual(bapp.acceptance_status, "draft")
-            self.assertEqual(bapp.customer_name, "PT Graha Sentosa")
-            self.assertEqual(bapp.po_number, "PO-2026-BAPP-001")
 
-            bapp.action_submit_to_customer()
-            self.assertEqual(bapp.acceptance_status, "submitted")
-            self.assertEqual(self.task.state, "bapp_submitted")
+        action = self.task.action_open_or_generate_bapp()
+        bapp = self.env["yorkjaya.bapp"].browse(action["res_id"])
+        self.assertTrue(bapp.exists())
+        self.assertEqual(bapp.acceptance_status, "draft")
+        self.assertEqual(bapp.customer_name, "PT Graha Sentosa")
+        self.assertEqual(bapp.po_number, "PO-2026-BAPP-001")
 
-            # Validasi wajib unggah file BAPP TTD saat mencatat disetujui
-            bapp.customer_representative = "Bambang Hartono"
-            with self.assertRaises(ValidationError):
-                bapp.action_record_approved()
+        # Validasi task tidak bisa langsung diubah ke bapp_approved sebelum BAPP disetujui
+        with self.assertRaises(UserError):
+            self.task.write({"state": "bapp_approved"})
 
-            bapp.write(
-                {
-                    "signed_bapp_file": base64.b64encode(b"%PDF-1.4 dummy signed bapp"),
-                    "signed_bapp_filename": "BAPP_TTD.pdf",
-                }
-            )
+        bapp.action_submit_to_customer()
+        self.assertEqual(bapp.acceptance_status, "submitted")
+        self.assertEqual(self.task.state, "bapp_submitted")
+
+        # Validasi wajib unggah file BAPP TTD saat mencatat disetujui
+        bapp.customer_representative = "Bambang Hartono"
+        with self.assertRaises(ValidationError):
             bapp.action_record_approved()
-            self.assertEqual(bapp.acceptance_status, "approved")
-            self.assertEqual(self.task.state, "bapp_approved")
+
+        bapp.write(
+            {
+                "signed_bapp_file": base64.b64encode(b"%PDF-1.4 dummy signed bapp"),
+                "signed_bapp_filename": "BAPP_TTD.pdf",
+            }
+        )
+        bapp.action_record_approved()
+        self.assertEqual(bapp.acceptance_status, "approved")
+        self.assertEqual(self.task.state, "bapp_approved")

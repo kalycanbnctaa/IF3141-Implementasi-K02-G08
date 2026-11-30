@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="report_yorkjaya_invoice_document">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="web.external_layout">
+                    <div class="page" style="font-family: Arial, sans-serif; font-size: 12px; color: #222;">
+                        <div class="row mb-3" style="border-bottom: 2px solid #1a3c6e; padding-bottom: 10px;">
+                            <div class="col-8">
+                                <h3 style="margin: 0; font-weight: bold; color: #1a3c6e;">INVOICE PENAGIHAN PROYEK</h3>
+                                <p style="margin: 4px 0 0 0; font-size: 13px;">
+                                    PT Yorkjaya Maju Bersama — Nomor: <strong><span t-field="o.name"/></strong>
+                                </p>
+                            </div>
+                            <div class="col-4 text-end">
+                                <span t-if="o.state == 'paid'"
+                                      style="display: inline-block; padding: 6px 14px; background-color: #198754; color: #fff; font-weight: bold; border-radius: 4px;">
+                                    LUNAS (PAID)
+                                </span>
+                                <span t-elif="o.state == 'posted'"
+                                      style="display: inline-block; padding: 6px 14px; background-color: #0d6efd; color: #fff; font-weight: bold; border-radius: 4px;">
+                                    INVOICE FINAL
+                                </span>
+                                <span t-else=""
+                                      style="display: inline-block; padding: 6px 14px; background-color: #6c757d; color: #fff; font-weight: bold; border-radius: 4px;">
+                                    DRAFT
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="row mb-4">
+                            <div class="col-6">
+                                <strong>Ditagihkan Kepada:</strong><br/>
+                                <span style="font-size: 14px; font-weight: bold;" t-field="o.client_name"/><br/>
+                                <t t-if="o.client_address">
+                                    <span t-field="o.client_address"/>
+                                </t>
+                            </div>
+                            <div class="col-6">
+                                <table class="table table-borderless table-sm" style="margin-bottom: 0;">
+                                    <tr>
+                                        <td style="width: 45%;"><strong>Proyek</strong></td>
+                                        <td style="width: 5%;">:</td>
+                                        <td><span t-field="o.project_id.name"/></td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Nomor PO Klien</strong></td>
+                                        <td>:</td>
+                                        <td><span t-field="o.po_number"/></td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Referensi BAPP</strong></td>
+                                        <td>:</td>
+                                        <td><span t-field="o.bapp_id.name"/></td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Tanggal Invoice</strong></td>
+                                        <td>:</td>
+                                        <td><span t-field="o.invoice_date"/></td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Jatuh Tempo</strong></td>
+                                        <td>:</td>
+                                        <td><span t-field="o.due_date"/></td>
+                                    </tr>
+                                </table>
+                            </div>
+                        </div>
+
+                        <table class="table table-bordered table-sm" style="font-size: 11.5px;">
+                            <thead style="background-color: #eef2f7;">
+                                <tr>
+                                    <th style="width: 6%; text-align: center;">No</th>
+                                    <th style="width: 46%;">Uraian Pekerjaan / Termin</th>
+                                    <th style="width: 10%; text-align: right;">Kuantitas</th>
+                                    <th style="width: 10%; text-align: center;">Satuan</th>
+                                    <th style="width: 14%; text-align: right;">Harga Satuan (Rp)</th>
+                                    <th style="width: 14%; text-align: right;">Jumlah (Rp)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <t t-set="row_idx" t-value="0"/>
+                                <tr t-foreach="o.line_ids" t-as="line">
+                                    <t t-set="row_idx" t-value="row_idx + 1"/>
+                                    <td style="text-align: center;"><t t-esc="row_idx"/></td>
+                                    <td><span t-field="line.description"/></td>
+                                    <td style="text-align: right;"><span t-esc="'{:,.2f}'.format(line.quantity)"/></td>
+                                    <td style="text-align: center;"><span t-field="line.uom_name"/></td>
+                                    <td style="text-align: right;"><span t-esc="'{:,.0f}'.format(line.unit_price)"/></td>
+                                    <td style="text-align: right;"><span t-esc="'{:,.0f}'.format(line.subtotal)"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <div class="row justify-content-end mt-2">
+                            <div class="col-5">
+                                <table class="table table-sm">
+                                    <tr>
+                                        <td><strong>Subtotal (DPP)</strong></td>
+                                        <td class="text-end">Rp <span t-esc="'{:,.0f}'.format(o.amount_untaxed)"/></td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>PPN (<span t-esc="'{:g}'.format(o.tax_percent)"/>%)</strong></td>
+                                        <td class="text-end">Rp <span t-esc="'{:,.0f}'.format(o.amount_tax)"/></td>
+                                    </tr>
+                                    <tr style="border-top: 2px solid #000; font-size: 13px;">
+                                        <td><strong>TOTAL TAGIHAN</strong></td>
+                                        <td class="text-end"><strong>Rp <span t-esc="'{:,.0f}'.format(o.amount_total)"/></strong></td>
+                                    </tr>
+                                </table>
+                            </div>
+                        </div>
+
+                        <t t-if="o.state == 'paid'">
+                            <div class="mt-3 p-2" style="border: 1px solid #198754; background-color: #f1fcf5;">
+                                <strong>Informasi Pelunasan:</strong> Telah dibayar lunas pada tanggal
+                                <span t-field="o.payment_date"/>
+                                <t t-if="o.payment_reference">
+                                    (Referensi Pembayaran: <strong><span t-field="o.payment_reference"/></strong>)
+                                </t>.
+                            </div>
+                        </t>
+
+                        <t t-if="o.notes">
+                            <div class="mt-3">
+                                <strong>Catatan &amp; Instruksi Pembayaran:</strong><br/>
+                                <span t-field="o.notes"/>
+                            </div>
+                        </t>
+
+                        <table class="table table-borderless mt-5" style="text-align: center;">
+                            <tr>
+                                <td style="width: 55%;"></td>
+                                <td style="width: 45%;">
+                                    <strong>Hormat Kami,</strong><br/>
+                                    PT Yorkjaya Maju Bersama
+                                    <div style="height: 65px;"></div>
+                                    <u><strong><span t-esc="o.confirmed_by_id.name or 'Finance &amp; Accounting'"/></strong></u><br/>
+                                    Finance &amp; Accounting Department
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

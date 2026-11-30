@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Tree View Invoice Penagihan (FR-07 / F-11 / UC-11) -->
+    <record id="yorkjaya_invoice_view_tree" model="ir.ui.view">
+        <field name="name">yorkjaya.invoice.tree</field>
+        <field name="model">yorkjaya.invoice</field>
+        <field name="arch" type="xml">
+            <tree string="Daftar Invoice Proyek"
+                  decoration-info="state == 'draft'"
+                  decoration-primary="state == 'posted'"
+                  decoration-success="state == 'paid'"
+                  decoration-muted="state == 'cancelled'">
+                <field name="name"/>
+                <field name="project_id"/>
+                <field name="po_number"/>
+                <field name="client_name"/>
+                <field name="bapp_id"/>
+                <field name="invoice_date"/>
+                <field name="due_date"/>
+                <field name="amount_untaxed" sum="Total DPP"/>
+                <field name="amount_tax" sum="Total PPN"/>
+                <field name="amount_total" sum="Total Tagihan"/>
+                <field name="payment_status" widget="badge"
+                       decoration-warning="payment_status == 'unpaid'"
+                       decoration-success="payment_status == 'paid'"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'draft'"
+                       decoration-primary="state == 'posted'"
+                       decoration-success="state == 'paid'"
+                       decoration-danger="state == 'cancelled'"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- Form View Invoice Penagihan -->
+    <record id="yorkjaya_invoice_view_form" model="ir.ui.view">
+        <field name="name">yorkjaya.invoice.form</field>
+        <field name="model">yorkjaya.invoice</field>
+        <field name="arch" type="xml">
+            <form string="Invoice Penagihan Proyek">
+                <header>
+                    <button name="action_confirm_invoice" type="object"
+                            string="Konfirmasi &amp; Terbitkan Invoice Final"
+                            class="btn-primary" invisible="state != 'draft'"
+                            groups="yorkjaya_project_qc.group_yorkjaya_finance"/>
+                    <button name="action_mark_paid" type="object"
+                            string="Catat Pembayaran Lunas"
+                            class="btn-success" invisible="state != 'posted'"
+                            groups="yorkjaya_project_qc.group_yorkjaya_finance"/>
+                    <button name="action_print_invoice_pdf" type="object"
+                            string="Cetak Invoice (PDF)"
+                            class="btn-secondary" invisible="state not in ('posted', 'paid')"/>
+                    <button name="action_cancel_invoice" type="object"
+                            string="Batalkan"
+                            class="btn-secondary" invisible="state != 'draft'"
+                            groups="yorkjaya_project_qc.group_yorkjaya_finance"/>
+                    <button name="action_reset_to_draft" type="object"
+                            string="Kembalikan ke Draft"
+                            class="btn-secondary" invisible="state != 'cancelled'"
+                            groups="yorkjaya_project_qc.group_yorkjaya_finance"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,posted,paid"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="LUNAS" bg_color="text-bg-success"
+                            invisible="state != 'paid'"/>
+                    <widget name="web_ribbon" title="DIBATALKAN" bg_color="text-bg-danger"
+                            invisible="state != 'cancelled'"/>
+                    <div class="oe_title">
+                        <span class="o_form_label">Faktur Penagihan Proyek</span>
+                        <h1><field name="name" readonly="True"/></h1>
+                    </div>
+                    <group>
+                        <group string="Referensi Proyek, PO &amp; BAPP">
+                            <field name="project_id" readonly="state != 'draft'"/>
+                            <field name="po_number"/>
+                            <field name="client_name"/>
+                            <field name="bapp_id" readonly="state != 'draft'"
+                                   domain="[('project_id', '=', project_id), ('acceptance_status', '=', 'approved')]"/>
+                            <field name="client_address" readonly="state != 'draft'"
+                                   placeholder="Alamat penagihan pelanggan..."/>
+                        </group>
+                        <group string="Jadwal &amp; Status Pembayaran">
+                            <field name="invoice_date" readonly="state != 'draft'"/>
+                            <field name="due_date" readonly="state != 'draft'"/>
+                            <field name="tax_percent" readonly="state != 'draft'"/>
+                            <field name="confirmed_by_id" invisible="not confirmed_by_id"/>
+                            <field name="confirmed_date" invisible="not confirmed_date"/>
+                            <field name="payment_status" widget="badge"
+                                   decoration-warning="payment_status == 'unpaid'"
+                                   decoration-success="payment_status == 'paid'"/>
+                            <field name="payment_date" readonly="state == 'paid'"
+                                   invisible="state not in ('posted', 'paid')"/>
+                            <field name="payment_reference" readonly="state == 'paid'"
+                                   invisible="state not in ('posted', 'paid')"
+                                   placeholder="Contoh: TRF-BCA-20261129-001"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Rincian Tagihan" name="invoice_lines">
+                            <field name="line_ids" readonly="state != 'draft'">
+                                <tree editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="description"/>
+                                    <field name="quantity"/>
+                                    <field name="uom_name"/>
+                                    <field name="unit_price"/>
+                                    <field name="subtotal"/>
+                                </tree>
+                            </field>
+                            <group class="oe_subtotal_footer oe_right">
+                                <field name="amount_untaxed"/>
+                                <field name="amount_tax"/>
+                                <field name="amount_total" class="oe_subtotal_footer_separator"/>
+                            </group>
+                            <div class="oe_clear"/>
+                        </page>
+                        <page string="Catatan &amp; Instruksi Pembayaran" name="payment_notes">
+                            <field name="notes" readonly="state not in ('draft', 'posted')"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <!-- Search View Invoice Penagihan -->
+    <record id="yorkjaya_invoice_view_search" model="ir.ui.view">
+        <field name="name">yorkjaya.invoice.search</field>
+        <field name="model">yorkjaya.invoice</field>
+        <field name="arch" type="xml">
+            <search string="Cari Invoice Proyek">
+                <field name="name"/>
+                <field name="po_number"/>
+                <field name="project_id"/>
+                <field name="client_name"/>
+                <field name="bapp_id"/>
+                <filter name="filter_draft" string="Draft Invoice" domain="[('state', '=', 'draft')]"/>
+                <filter name="filter_posted" string="Invoice Final (Belum Lunas)" domain="[('state', '=', 'posted')]"/>
+                <filter name="filter_paid" string="Lunas" domain="[('state', '=', 'paid')]"/>
+                <filter name="filter_cancelled" string="Dibatalkan" domain="[('state', '=', 'cancelled')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_state" string="Status Penagihan" context="{'group_by': 'state'}"/>
+                    <filter name="group_project" string="Proyek" context="{'group_by': 'project_id'}"/>
+                    <filter name="group_client" string="Pelanggan" context="{'group_by': 'client_name'}"/>
+                    <filter name="group_invoice_date" string="Tanggal Invoice" context="{'group_by': 'invoice_date'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- Action Menu Invoice -->
+    <record id="yorkjaya_invoice_action" model="ir.actions.act_window">
+        <field name="name">Invoice Proyek</field>
+        <field name="res_model">yorkjaya.invoice</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="yorkjaya_invoice_view_search"/>
+        <field name="groups_id" eval="[(4, ref('group_yorkjaya_finance')), (4, ref('group_yorkjaya_manager'))]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Belum ada dokumen Invoice Proyek</p>
+            <p>Draft Invoice terbentuk secara otomatis segera setelah dokumen BAPP disetujui oleh pelanggan.</p>
+        </field>
+    </record>
+
+    <!-- Inherit Form Proyek untuk menyembunyikan nominal kontrak dari Supervisor & menampilkan tab Invoice -->
+    <record id="yorkjaya_project_view_form_invoice" model="ir.ui.view">
+        <field name="name">yorkjaya.project.form.invoice</field>
+        <field name="model">yorkjaya.project</field>
+        <field name="inherit_id" ref="yorkjaya_project_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='contract_value']" position="attributes">
+                <attribute name="groups">yorkjaya_project_qc.group_yorkjaya_finance,yorkjaya_project_qc.group_yorkjaya_manager</attribute>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page string="Penagihan &amp; Invoice" name="project_invoices"
+                      groups="yorkjaya_project_qc.group_yorkjaya_finance,yorkjaya_project_qc.group_yorkjaya_manager">
+                    <field name="invoice_ids" readonly="True">
+                        <tree>
+                            <field name="name"/>
+                            <field name="bapp_id"/>
+                            <field name="invoice_date"/>
+                            <field name="due_date"/>
+                            <field name="amount_total"/>
+                            <field name="payment_status" widget="badge"/>
+                            <field name="state" widget="badge"/>
+                        </tree>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>
