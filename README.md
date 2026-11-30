@@ -1,98 +1,157 @@
-# IF3141 Sistem Informasi — Template Odoo
+# IF3141 Sistem Informasi — Sistem Manajemen Proyek, QC Lapangan, BAPP & Penagihan (`yorkjaya_project_qc`)
 
-Template tugas besar IF3141: Odoo 17 + PostgreSQL 16 lewat Docker. Yang Anda buat adalah **modul (addon)** Odoo. Contoh modul yang benar ada di `custom_addons/starter_cats`.
+Aplikasi berbasis **Odoo 17 + PostgreSQL 16 (Docker)** untuk pengelolaan proyek instalasi, insulasi, maintenance, dan perbaikan HVAC/chiller pada **PT Yorkjaya Maju Bersama**. Modul utama berada di `custom_addons/yorkjaya_project_qc`.
+
+---
 
 ## Prasyarat
 
-- Docker (Docker Desktop di Windows/Mac) dan Git
-- Python 3.11 — opsional, hanya untuk lint/IDE (bukan untuk menjalankan Odoo)
+- **Docker** (Docker Desktop di Windows/Mac) dan **Git**
+- **Python 3.11** (opsional, untuk lint/IDE autocomplete)
+
+---
 
 ## Quick Start
 
-```bash
-cp .env.example .env        # Windows: copy .env.example .env
-# ubah POSTGRES_PASSWORD di .env
-docker compose up -d
-```
+1. **Salin dan sesuaikan file environment:**
+   ```bash
+   cp .env.example .env        # Windows: copy .env.example .env
+   ```
+   Ubah nilai `POSTGRES_PASSWORD` (dan variabel lain jika diperlukan) di dalam `.env`.
 
-Buka http://localhost:8069. Pada start pertama Odoo membuat database `odoo_app` (nama dari `ODOO_DB_NAME`); tunggu beberapa saat sampai halaman login muncul. Login awal: `admin` / `admin`. **Ganti password admin** setelah login.
+2. **Jalankan container Docker:**
+   ```bash
+   docker compose up -d
+   ```
 
-## Commands
+3. **Install modul `yorkjaya_project_qc` pada database aplikasi (`odoo_app`):**
+   ```bash
+   docker compose run --rm web odoo -d odoo_app -i yorkjaya_project_qc --stop-after-init
+   docker compose restart web
+   ```
+
+4. **Buka aplikasi di browser:**
+   Akses `http://localhost:8069` dan login menggunakan akun bawaan atau akun role yang telah disiapkan (lihat tabel Akun Pengguna di bawah).
+
+---
+
+## Akun Pengguna & Hak Akses (Role-Based Access Control)
+
+Modul secara otomatis membuat 5 grup keamanan (`security/security.xml`) dan data pengguna awal (`data/seed_users_data.xml`):
+
+| Role / Grup Odoo | Nama Pengguna | Login | Password Default | Cakupan Akses Utama |
+|---|---|---|---|---|
+| **Administrator** (`group_yorkjaya_admin`) | Administrator Sistem | `admin` / `admin.yorkjaya` | `admin` / `Yorkjaya123!` | Manajemen pengguna & hak akses, akses penuh seluruh modul operasional |
+| **Project / Service Manager** (`group_yorkjaya_manager`) | Budi Santoso | `manager.yorkjaya` | `Yorkjaya123!` | Buat/kelola Proyek & PO, Penugasan Kerja, Master Template QC, Verifikasi/Approval BAPP, Rekap Hasil QC, Dashboard |
+| **Supervisor Lapangan** (`group_yorkjaya_supervisor`) | Andi Pratama | `supervisor.yorkjaya` | `Yorkjaya123!` | Melihat task yang ditugaskan padanya, input Laporan Progres Harian + foto, isi & selesaikan Checklist QC, ajukan BAPP & tindak lanjut revisi |
+| **Finance** (`group_yorkjaya_finance`) | Sari Indah | `finance.yorkjaya` | `Yorkjaya123!` | Melihat Proyek & Nilai Kontrak, verifikasi & kelola Penagihan/Invoice proyek |
+| **Direktur** (`group_yorkjaya_director`) | Hendra Wijaya | `director.yorkjaya` | `Yorkjaya123!` | Monitoring operasional proyek, progres harian, rekap QC, BAPP, serta pemberian catatan evaluasi proyek |
+
+> **Catatan Keamanan:** Segera ganti password akun setelah login pertama kali pada lingkungan non-lokal.
+
+---
+
+## Ringkasan Fitur Terintegrasi (`yorkjaya_project_qc`)
+
+1. **Manajemen Proyek / PO & Penugasan Kerja:** Pencatatan proyek berdasarkan jenis pekerjaan (`instalasi`, `insulasi`, `maintenance`, `perbaikan`), nilai kontrak, tenggat waktu, serta distribusi task ke Supervisor Lapangan.
+2. **Keamanan & Isolasi Data (RBAC):** Pembatasan akses level model (`ir.model.access.csv`), record rule per Supervisor (`ir.rule`), dan pembatasan field sensitif seperti `contract_value`.
+3. **Laporan Progres Harian Lapangan:** Pencatatan persentase progres harian beserta unggahan bukti foto lapangan yang tersinkronisasi otomatis dengan progres task.
+4. **Master Template & Pemeriksaan QC Checklist:**
+   - Master template standar per jenis pekerjaan lengkap dengan kriteria lulus dan indikator butir wajib (`data/seed_qc_templates.xml`).
+   - Pengisian hasil pemeriksaan (`pass`/`fail`), catatan pemeriksaan, foto bukti, verifikasi butir, dukungan kriteria khusus PO, serta mekanisme QC ulang (*re-inspection round*) bila ada butir wajib yang gagal.
+5. **Stage Gate & BAPP Digital:** Validasi otomatis kelengkapan QC sebelum pengajuan Berita Acara Pemeriksaan Pekerjaan (BAPP), alur persetujuan, cetak PDF BAPP, serta alur penolakan dan tindak lanjut revisi BAPP.
+6. **Penagihan / Invoice Proyek:** Pembuatan draft invoice dari BAPP yang telah disetujui, pencatatan pembayaran, serta cetak dokumen PDF invoice.
+7. **Notifikasi, Eskalasi Cron & Dashboard:** Pengingat tenggat waktu otomatis via scheduled action (`ir.cron`) dan ringkasan performa proyek pada Dashboard.
+
+---
+
+## Perintah Operasional (Commands)
 
 | Keperluan | Perintah |
 |---|---|
-| Mulai | `docker compose up -d` |
-| Lihat log | `docker compose logs -f web` |
-| Berhenti (data tetap) | `docker compose down` |
-| Berhenti dan **MENGHAPUS data** | `docker compose down -v` |
-| Setelah mengubah Python | `docker compose restart web` |
-| Install modul | `docker compose run --rm web odoo -d odoo_app -i starter_cats --stop-after-init` |
-| Upgrade modul | `docker compose run --rm web odoo -d odoo_app -u starter_cats --stop-after-init` |
-| Test modul | `docker compose run --rm web odoo -d odoo_test -i starter_cats --test-enable --test-tags /starter_cats --stop-after-init --without-demo=all` |
-| Backup database | `./scripts/export_db.sh` (Windows: `scripts\export_db.cmd`) |
-| Restore database | `./scripts/import_db.sh` (Windows: `scripts\import_db.cmd`) |
+| Jalankan container | `docker compose up -d` |
+| Lihat log Odoo | `docker compose logs -f web` |
+| Hentikan container (data tetap) | `docker compose down` |
+| Hentikan & hapus volume data | `docker compose down -v` |
+| Restart setelah ubah kode Python | `docker compose restart web` |
+| Install modul `yorkjaya_project_qc` | `docker compose run --rm web odoo -d odoo_app -i yorkjaya_project_qc --stop-after-init` |
+| Upgrade modul `yorkjaya_project_qc` | `docker compose run --rm web odoo -d odoo_app -u yorkjaya_project_qc --stop-after-init` |
+| Jalankan seluruh unit test (48 test) | `docker compose run --rm web odoo -d odoo_test -i yorkjaya_project_qc --test-enable --test-tags /yorkjaya_project_qc --stop-after-init --without-demo=all` |
+| Backup database & filestore | `./scripts/export_db.sh` (Windows CMD: `scripts\export_db.cmd`) |
+| Restore database & filestore | `./scripts/import_db.sh` (Windows CMD: `scripts\import_db.cmd`) |
 
 Catatan:
 
 - Gunakan `docker compose run --rm web odoo ...`, bukan `exec`: hanya `run` melewati entrypoint yang memasang koneksi database dari `.env`.
 - Perubahan file XML dan Python dimuat ulang otomatis (`--dev=reload,xml`); perubahan model (field baru) tetap perlu **Upgrade modul**.
-- Menjalankan test untuk kedua kalinya pada `odoo_test` yang sama: ganti `-i` dengan `-u`.
-- Backup menyimpan dump database dan filestore ke `dump/` (tidak di-commit). Restore **menimpa** database `ODOO_DB_NAME`; jika restore gagal, skrip berhenti dengan kode error dan `web` dibiarkan mati. Dump harus dipulihkan ke nama database yang sama dengan saat di-export, karena filestore Odoo disimpan per nama database.
+- Menjalankan test untuk kedua kalinya pada `odoo_test` yang sama: hapus `odoo_test` terlebih dahulu atau ganti `-i` dengan `-u`.
+- Backup menyimpan dump database dan filestore ke `dump/` (tidak di-commit). Restore **menimpa** database `ODOO_DB_NAME` dan harus dipulihkan ke nama database yang sama dengan saat di-export.
 
-## Data: XML untuk tim, dump untuk pribadi
+---
 
-- Data awal atau referensi yang dipakai bersama tim (jenis, kategori, konfigurasi) ditulis sebagai **XML** di modul: `data/` (mis. `noupdate="1"`) dan `demo/` untuk data contoh. XML masuk git, bisa di-review, dan hasilnya sama di setiap mesin. Lihat `custom_addons/starter_cats/data/seed_data.xml`.
-- **Dump database** (`scripts/export_db`) hanya untuk backup pribadi atau memindahkan state sementara. Dump tidak di-commit dan tidak bisa di-review.
+## Struktur Direktori
 
-## Struktur folder
+```text
+.
+├── config/
+│   ├── odoo.conf                # Konfigurasi Odoo untuk development
+│   └── odoo.prod.conf.example   # Contoh konfigurasi deployment
+├── custom_addons/
+│   └── yorkjaya_project_qc/
+│       ├── __manifest__.py      # Deklarasi modul, dependensi, dan urutan pemuatan data/view
+│       ├── data/                # Sequence penomoran, cron job, seed user, & template QC awal
+│       ├── models/              # Logika bisnis: project_po, task_assignment, progress_report,
+│       │                        # qc_template, qc_result, bapp, bapp_revision, invoice,
+│       │                        # notification_cron, project_dashboard
+│       ├── report/              # Template & definisi QWeb PDF untuk BAPP dan Invoice
+│       ├── security/            # Grup keamanan, ir.rule, dan ir.model.access.csv
+│       ├── tests/               # 48 unit test terintegrasi (Project, RBAC, Progress, QC, BAPP, Invoice, Dashboard)
+│       ├── views/               # Tampilan form, tree, search, dashboard, dan navigasi menu
+│       └── wizard/              # Wizard catatan direktur & penolakan BAPP
+├── dump/                        # Hasil backup (di-ignore git)
+├── scripts/                     # Skrip backup/restore (.sh dan .cmd)
+└── .env.example                 # Contoh variabel lingkungan; salin ke .env
+```
 
-| Path | Isi |
-|---|---|
-| `custom_addons/` | Modul Anda (di-mount ke `/mnt/extras-addons`) |
-| `config/odoo.conf` | Konfigurasi Odoo untuk development |
-| `config/odoo.prod.conf.example` | Contoh konfigurasi deployment (tidak dipakai compose) |
-| `dump/` | Hasil backup (di-ignore git) |
-| `scripts/` | Skrip backup/restore (`.sh` dan `.cmd`) |
-| `docs/` | Daftar bab guide |
-| `DATA.md` | Pemetaan data pribadi untuk sistem Anda |
-| `.env.example` | Contoh variabel lingkungan; salin ke `.env` |
+---
 
-## Modul starter: `starter_cats`
+## IDE dan Lint (Opsional)
 
-Contoh modul (domain kucing) berisi model dengan chatter, state machine dengan guard, constraint, group + ACL + record rule, view `<tree>`/form/search, data awal (`noupdate`), data demo, dan test. Pasang dengan perintah **Install modul** di atas; bila modul belum muncul di **Apps**, pilih **Update Apps List**.
-
-## IDE dan lint
-
-Salin source Odoo agar editor bisa autocomplete (hanya file yang dibutuhkan, ±70 MB; folder di-ignore git):
+Salin source Odoo agar editor bisa autocomplete (folder `.odoo-src` di-ignore git):
 
 ```bash
 mkdir .odoo-src
 docker compose run --rm -T --no-deps --entrypoint tar web cf - -C /usr/lib/python3/dist-packages --exclude=static --exclude=i18n --exclude=i18n_extra --exclude='l10n_*' --exclude='*.po' --exclude='*.pot' --exclude=demo --exclude=__pycache__ odoo | tar xf - -C .odoo-src
 ```
 
-Karena `.vscode/` di-ignore, tambahkan sendiri di settings editor, mis. VS Code:
+Tambahkan konfigurasi berikut pada `.vscode/settings.json`:
 
 ```json
-{ "python.analysis.extraPaths": ["./.odoo-src"] }
+{
+  "python.analysis.extraPaths": ["./.odoo-src"]
+}
 ```
 
-Lint (opsional, perlu Python 3.11):
+Linting dengan Pylint:
 
 ```bash
 python3.11 -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-pylint --rcfile=.pylintrc custom_addons/starter_cats
+pylint --rcfile=.pylintrc custom_addons/yorkjaya_project_qc
 ```
+
+---
 
 ## Troubleshooting
 
-- **Port 8069 terpakai**: ubah `ODOO_PORT` di `.env`, lalu `docker compose up -d`.
-- **Docker belum menyala**: jalankan Docker Desktop / daemon dulu.
-- **`variable is missing a value`**: `.env` belum dibuat atau belum diisi.
-- **Skrip `.sh` error `Permission denied` atau `\r`**: jalankan `chmod +x scripts/*.sh`; pastikan file memakai LF (`.gitattributes` sudah mengaturnya, clone ulang bila perlu).
-- **Windows**: gunakan skrip `.cmd` dari Command Prompt, atau jalankan `.sh` di WSL.
-- **Modul tidak muncul di Apps**: aktifkan Developer Mode, lalu **Apps → Update Apps List**.
+- **Port 8069 terpakai:** Ubah `ODOO_PORT` di `.env`, lalu jalankan `docker compose up -d`.
+- **Docker belum menyala:** Jalankan Docker Desktop / daemon terlebih dahulu.
+- **`variable is missing a value`:** File `.env` belum dibuat atau belum diisi.
+- **Skrip `.sh` error `Permission denied` atau `\r`:** Jalankan `chmod +x scripts/*.sh`; di Windows gunakan skrip `.cmd` dari Command Prompt atau jalankan `.sh` di WSL.
+- **Modul tidak muncul di Apps:** Aktifkan **Developer Mode** di Settings Odoo, lalu buka **Apps → Update Apps List**.
 
-## Keamanan: development vs deployment
+---
 
-Konfigurasi di repository ini untuk development lokal: kredensial dari `.env`, database tidak membuka port ke host, dan `admin_passwd` (master password database manager) sengaja tidak diset. Untuk deployment, mulai dari `config/odoo.prod.conf.example` (set `admin_passwd`, `list_db = False`, `proxy_mode`, worker, batas memori) dan jangan memakai `--dev`.
+## Keamanan: Development vs Deployment
+
+Konfigurasi di repository ini ditujukan untuk development lokal: kredensial diambil dari `.env`, database tidak membuka port ke host, dan `admin_passwd` sengaja tidak diset. Untuk deployment produksi, mulai dari `config/odoo.prod.conf.example` (set `admin_passwd`, `list_db = False`, `proxy_mode`, worker, batas memori) dan jangan memakai `--dev`.
