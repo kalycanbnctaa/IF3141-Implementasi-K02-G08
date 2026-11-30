@@ -2,7 +2,8 @@
 from . import project_po
 from . import task_assignment
 
-# Orang 2 (Security & Master Data)
+# Orang 2 (Security & Progres Lapangan)
+from . import progress_report
 
 # Orang 3 (Checklist & Inspeksi QC)
 
