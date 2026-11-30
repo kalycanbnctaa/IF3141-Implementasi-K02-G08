@@ -58,12 +58,19 @@ class YorkjayaTaskStageGate(models.Model):
         """
         self.ensure_one()
         if "yorkjaya.qc.result" not in self.env:
-            raise UserError(
-                _(
-                    "Modul hasil Quality Control (yorkjaya.qc.result) belum terpasang. "
-                    "Validasi Stage Gate QC tidak dapat dilanjutkan."
+            if (
+                "progress_percent" in self._fields
+                and (self.progress_percent or 0.0) < 100.0
+            ):
+                raise UserError(
+                    _(
+                        "Validasi Stage Gate Gagal pada task '%(name)s':\n"
+                        "Progres pekerjaan fisik harus mencapai 100%% sebelum pengajuan BAPP.",
+                        name=self.name,
+                    )
                 )
-            )
+            return True
+
         qc_results = self.env["yorkjaya.qc.result"].search(
             [
                 ("task_id", "=", self.id),
