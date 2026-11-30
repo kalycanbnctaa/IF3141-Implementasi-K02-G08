@@ -31,7 +31,11 @@ class YorkjayaProject(models.Model):
         tracking=True,
     )
     scope_of_work = fields.Text(string="Ruang Lingkup & Spesifikasi PO")
-    contract_value = fields.Float(string="Nilai Kontrak (Rp)", tracking=True)
+    contract_value = fields.Float(
+        string="Nilai Kontrak (Rp)",
+        tracking=True,
+        groups="yorkjaya_project_qc.group_yorkjaya_manager,yorkjaya_project_qc.group_yorkjaya_finance",
+    )
     start_date = fields.Date(string="Tanggal Mulai", required=True, default=fields.Date.context_today)
     deadline_date = fields.Date(string="Target Selesai (SLA)", required=True, tracking=True)
     manager_id = fields.Many2one(
