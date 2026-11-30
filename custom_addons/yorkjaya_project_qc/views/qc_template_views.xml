@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F-06 / FR-10 / UC-06: L-11 Daftar & L-12 Form Template Checklist QC (PIC: Orang 3) -->
+<odoo>
+    <record id="yorkjaya_qc_template_view_tree" model="ir.ui.view">
+        <field name="name">yorkjaya.qc.template.tree</field>
+        <field name="model">yorkjaya.qc.template</field>
+        <field name="arch" type="xml">
+            <tree string="Template Checklist QC">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="work_type" widget="badge"/>
+                <field name="manager_id" widget="many2one_avatar_user"/>
+                <field name="item_count"/>
+                <field name="mandatory_count"/>
+                <field name="active" column_invisible="True"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="yorkjaya_qc_template_view_form" model="ir.ui.view">
+        <field name="name">yorkjaya.qc.template.form</field>
+        <field name="model">yorkjaya.qc.template</field>
+        <field name="arch" type="xml">
+            <form string="Template Checklist QC">
+                <sheet>
+                    <widget name="web_ribbon" title="Diarsipkan" bg_color="text-bg-danger" invisible="active"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="mis. Standar QC Instalasi Unit HVAC"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="work_type"/>
+                            <field name="manager_id" widget="many2one_avatar_user"/>
+                        </group>
+                        <group>
+                            <field name="item_count"/>
+                            <field name="mandatory_count"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Butir Pemeriksaan" name="lines">
+                            <field name="line_ids">
+                                <tree editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="name"/>
+                                    <field name="pass_criteria"/>
+                                    <field name="is_mandatory" widget="boolean_toggle"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Keterangan" name="description">
+                            <field name="description" placeholder="Catatan standar mutu, referensi SOP, dsb."/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="yorkjaya_qc_template_view_search" model="ir.ui.view">
+        <field name="name">yorkjaya.qc.template.search</field>
+        <field name="model">yorkjaya.qc.template</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="line_ids" string="Butir Pemeriksaan" filter_domain="[('line_ids.name', 'ilike', self)]"/>
+                <filter name="filter_archived" string="Diarsipkan" domain="[('active', '=', False)]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_work_type" string="Jenis Pekerjaan" context="{'group_by': 'work_type'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="yorkjaya_qc_template_action" model="ir.actions.act_window">
+        <field name="name">Template Checklist QC</field>
+        <field name="res_model">yorkjaya.qc.template</field>
+        <field name="view_mode">tree,form</field>
+        <field name="context">{'search_default_group_work_type': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Buat Template Checklist QC pertama</p>
+            <p>Tetapkan butir pemeriksaan, kriteria lulus, dan butir wajib untuk tiap jenis pekerjaan.</p>
+        </field>
+    </record>
+</odoo>
