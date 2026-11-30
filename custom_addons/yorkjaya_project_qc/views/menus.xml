@@ -30,4 +30,21 @@
               action="action_yorkjaya_bapp"
               groups="yorkjaya_project_qc.group_yorkjaya_supervisor,yorkjaya_project_qc.group_yorkjaya_finance"
               sequence="40"/>
+    <menuitem id="menu_yorkjaya_bapp_revisions"
+              name="Tindak Lanjut Revisi BAPP"
+              parent="menu_yorkjaya_root"
+              action="yorkjaya_bapp_revision_action"
+              groups="yorkjaya_project_qc.group_yorkjaya_supervisor,yorkjaya_project_qc.group_yorkjaya_finance"
+              sequence="45"/>
+    <menuitem id="menu_yorkjaya_billing"
+              name="Penagihan &amp; Keuangan"
+              parent="menu_yorkjaya_root"
+              groups="group_yorkjaya_finance,group_yorkjaya_manager"
+              sequence="60"/>
+    <menuitem id="menu_yorkjaya_invoices"
+              name="Invoice Proyek"
+              parent="menu_yorkjaya_billing"
+              action="yorkjaya_invoice_action"
+              groups="group_yorkjaya_finance,group_yorkjaya_manager"
+              sequence="10"/>
 </odoo>
