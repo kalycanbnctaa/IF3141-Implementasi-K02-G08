@@ -18,4 +18,16 @@
         <field name="prefix">BAPP/%(year)s/</field>
         <field name="padding">3</field>
     </record>
+    <record id="seq_yorkjaya_bapp_revision" model="ir.sequence">
+        <field name="name">Yorkjaya BAPP Revision Sequence</field>
+        <field name="code">yorkjaya.bapp.revision</field>
+        <field name="prefix">REV/%(year)s/</field>
+        <field name="padding">3</field>
+    </record>
+    <record id="seq_yorkjaya_invoice" model="ir.sequence">
+        <field name="name">Yorkjaya Invoice Sequence</field>
+        <field name="code">yorkjaya.invoice</field>
+        <field name="prefix">INV/%(year)s/</field>
+        <field name="padding">3</field>
+    </record>
 </odoo>
