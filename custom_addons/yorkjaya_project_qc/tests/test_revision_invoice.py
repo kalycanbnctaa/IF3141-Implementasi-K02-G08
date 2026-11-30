@@ -72,7 +72,7 @@ class TestRevisionInvoice(TransactionCase):
                 "supervisor_id": self.user_supervisor.id,
                 "deadline_date": today + timedelta(days=10),
                 "progress_percent": 100.0,
-                "state": "approved",
+                "state": "qc_ready",
             }
         )
         if "yorkjaya.qc.result" in self.env:
@@ -86,6 +86,7 @@ class TestRevisionInvoice(TransactionCase):
                     "is_verified": True,
                 }
             )
+        task.state = "approved"
         bapp = self.env["yorkjaya.bapp"].create(
             {
                 "project_id": project.id,
