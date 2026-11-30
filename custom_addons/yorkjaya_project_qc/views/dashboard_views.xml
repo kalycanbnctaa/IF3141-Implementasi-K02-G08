@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F-12 / FR-08 / UC-12: Dashboard Pemantauan Proyek dan Arahan Direktur -->
+<odoo>
+    <!-- Kanban: satu kartu per proyek -->
+    <record id="yorkjaya_project_dashboard_view_kanban" model="ir.ui.view">
+        <field name="name">yorkjaya.project.dashboard.kanban</field>
+        <field name="model">yorkjaya.project</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <kanban class="o_kanban_mobile" create="false" group_create="false" quick_create="false">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="client_name"/>
+                <field name="start_date"/>
+                <field name="deadline_date"/>
+                <field name="manager_id"/>
+                <field name="dashboard_progress"/>
+                <field name="dashboard_task_count"/>
+                <field name="overdue_task_count"/>
+                <field name="qc_pending_count"/>
+                <field name="qc_passed_count"/>
+                <field name="bapp_status"/>
+                <field name="invoice_draft_count"/>
+                <field name="invoice_posted_count"/>
+                <field name="invoice_paid_count"/>
+                <field name="is_late"/>
+                <field name="dashboard_status"/>
+                <field name="has_director_note"/>
+                <templates>
+                    <t t-name="kanban-box">
+                        <div class="oe_kanban_global_click o_kanban_record_has_image_fill">
+                            <div class="oe_kanban_details">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <strong class="o_kanban_record_title"><field name="name"/></strong>
+                                        <div class="text-muted small"><field name="code"/></div>
+                                    </div>
+                                    <span t-if="record.dashboard_status.raw_value === 'on_track'" class="badge rounded-pill text-bg-success">Sesuai Jadwal</span>
+                                    <span t-if="record.dashboard_status.raw_value === 'waiting_bapp'" class="badge rounded-pill text-bg-info">Menunggu BAPP</span>
+                                    <span t-if="record.dashboard_status.raw_value === 'needs_fix'" class="badge rounded-pill text-bg-warning">Perlu Perbaikan</span>
+                                    <span t-if="record.dashboard_status.raw_value === 'late'" class="badge rounded-pill text-bg-danger">Terlambat</span>
+                                    <span t-if="record.dashboard_status.raw_value === 'done'" class="badge rounded-pill text-bg-secondary">Selesai</span>
+                                </div>
+
+                                <div class="mt-2 small">
+                                    <div><i class="fa fa-building me-1" title="Pelanggan"/><field name="client_name"/></div>
+                                    <div>
+                                        <i class="fa fa-calendar me-1" title="Periode"/>
+                                        <field name="start_date"/> - <field name="deadline_date"/>
+                                    </div>
+                                    <div><i class="fa fa-user me-1" title="Manager"/><field name="manager_id"/></div>
+                                </div>
+
+                                <div class="mt-2">
+                                    <div class="d-flex justify-content-between small">
+                                        <span>Progres</span>
+                                        <span><t t-esc="Math.round(record.dashboard_progress.raw_value)"/>%</span>
+                                    </div>
+                                    <div class="progress" style="height: 8px;">
+                                        <div role="progressbar"
+                                             t-attf-class="progress-bar #{record.is_late.raw_value ? 'bg-danger' : 'bg-success'}"
+                                             t-attf-style="width: #{record.dashboard_progress.raw_value}%;"/>
+                                    </div>
+                                </div>
+
+                                <div class="row g-1 mt-2 small text-center">
+                                    <div class="col-4">
+                                        <div class="fw-bold">QC</div>
+                                        <div><t t-esc="record.qc_passed_count.raw_value"/>/<t t-esc="record.dashboard_task_count.raw_value"/> lulus</div>
+                                        <div class="text-muted"><t t-esc="record.qc_pending_count.raw_value"/> menunggu</div>
+                                    </div>
+                                    <div class="col-4">
+                                        <div class="fw-bold">BAPP</div>
+                                        <div><field name="bapp_status"/></div>
+                                    </div>
+                                    <div class="col-4">
+                                        <div class="fw-bold">Invoice</div>
+                                        <div>
+                                            Draf <t t-esc="record.invoice_draft_count.raw_value"/> ·
+                                            Terbit <t t-esc="record.invoice_posted_count.raw_value"/> ·
+                                            Lunas <t t-esc="record.invoice_paid_count.raw_value"/>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex justify-content-between align-items-center mt-2">
+                                    <div>
+                                        <span t-if="record.overdue_task_count.raw_value" class="badge text-bg-danger me-1">
+                                            <t t-esc="record.overdue_task_count.raw_value"/> task terlambat
+                                        </span>
+                                        <span t-if="record.has_director_note.raw_value" class="badge text-bg-primary">
+                                            <i class="fa fa-commenting me-1" title="Arahan"/>Ada arahan Direktur
+                                        </span>
+                                    </div>
+                                    <button name="%(yorkjaya_director_note_wizard_action)d" type="action"
+                                            class="btn btn-sm btn-primary"
+                                            groups="yorkjaya_project_qc.group_yorkjaya_director">
+                                        Beri Arahan
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="yorkjaya_project_dashboard_view_graph" model="ir.ui.view">
+        <field name="name">yorkjaya.project.dashboard.graph</field>
+        <field name="model">yorkjaya.project</field>
+        <field name="arch" type="xml">
+            <graph string="Progres Proyek" type="bar">
+                <field name="name"/>
+                <field name="dashboard_progress" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="yorkjaya_project_dashboard_view_pivot" model="ir.ui.view">
+        <field name="name">yorkjaya.project.dashboard.pivot</field>
+        <field name="model">yorkjaya.project</field>
+        <field name="arch" type="xml">
+            <pivot string="Status Proyek">
+                <field name="manager_id" type="row"/>
+                <field name="dashboard_status" type="col"/>
+                <field name="dashboard_progress" type="measure"/>
+                <field name="overdue_task_count" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="yorkjaya_project_dashboard_view_tree" model="ir.ui.view">
+        <field name="name">yorkjaya.project.dashboard.tree</field>
+        <field name="model">yorkjaya.project</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <tree create="false" decoration-danger="is_late" decoration-muted="dashboard_status == 'done'">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="client_name"/>
+                <field name="manager_id"/>
+                <field name="deadline_date"/>
+                <field name="dashboard_progress" widget="progressbar"/>
+                <field name="qc_passed_count"/>
+                <field name="qc_pending_count"/>
+                <field name="bapp_status"/>
+                <field name="invoice_draft_count" optional="show"/>
+                <field name="invoice_posted_count" optional="show"/>
+                <field name="invoice_paid_count" optional="show"/>
+                <field name="is_late" column_invisible="True"/>
+                <field name="has_director_note" optional="show"/>
+                <field name="dashboard_status" widget="badge"
+                       decoration-success="dashboard_status == 'on_track'"
+                       decoration-info="dashboard_status == 'waiting_bapp'"
+                       decoration-warning="dashboard_status == 'needs_fix'"
+                       decoration-danger="dashboard_status == 'late'"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="yorkjaya_project_dashboard_view_search" model="ir.ui.view">
+        <field name="name">yorkjaya.project.dashboard.search</field>
+        <field name="model">yorkjaya.project</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="client_name"/>
+                <field name="manager_id"/>
+                <field name="task_ids" string="Supervisor" filter_domain="[('task_ids.supervisor_id', 'ilike', self)]"/>
+                <filter name="filter_late" string="Terlambat" domain="[('dashboard_status', '=', 'late')]"/>
+                <filter name="filter_waiting_bapp" string="Menunggu BAPP" domain="[('dashboard_status', '=', 'waiting_bapp')]"/>
+                <filter name="filter_needs_fix" string="Perlu Perbaikan" domain="[('dashboard_status', '=', 'needs_fix')]"/>
+                <filter name="filter_on_track" string="Sesuai Jadwal" domain="[('dashboard_status', '=', 'on_track')]"/>
+                <separator/>
+                <filter name="filter_active" string="Belum Selesai" domain="[('dashboard_status', '!=', 'done')]"/>
+                <filter name="filter_done" string="Selesai" domain="[('dashboard_status', '=', 'done')]"/>
+                <separator/>
+                <filter name="filter_director_note" string="Ada Arahan Direktur" domain="[('has_director_note', '=', True)]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_dashboard_status" string="Status Pemantauan" context="{'group_by': 'dashboard_status'}"/>
+                    <filter name="group_bapp_status" string="Status BAPP" context="{'group_by': 'bapp_status'}"/>
+                    <filter name="group_manager" string="Project Manager" context="{'group_by': 'manager_id'}"/>
+                    <filter name="group_work_type" string="Jenis Pekerjaan" context="{'group_by': 'work_type'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- Detail proyek: tombol Beri Arahan + ringkasan pemantauan + Arahan Direktur -->
+    <record id="yorkjaya_project_view_form_dashboard" model="ir.ui.view">
+        <field name="name">yorkjaya.project.form.dashboard</field>
+        <field name="model">yorkjaya.project</field>
+        <field name="inherit_id" ref="yorkjaya_project_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="%(yorkjaya_director_note_wizard_action)d" type="action" string="Beri Arahan"
+                        class="btn-secondary" groups="yorkjaya_project_qc.group_yorkjaya_director"/>
+            </xpath>
+            <xpath expr="//sheet" position="inside">
+                <field name="is_late" invisible="True"/>
+                <widget name="web_ribbon" title="Terlambat" bg_color="text-bg-danger" invisible="not is_late"/>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page string="Ringkasan Pemantauan" name="dashboard_summary">
+                    <group>
+                        <group string="Progres &amp; QC">
+                            <field name="dashboard_status"/>
+                            <field name="dashboard_progress" widget="progressbar"/>
+                            <field name="dashboard_task_count"/>
+                            <field name="overdue_task_count"/>
+                            <field name="qc_pending_count"/>
+                            <field name="qc_passed_count"/>
+                        </group>
+                        <group string="BAPP &amp; Penagihan">
+                            <field name="bapp_status"/>
+                            <field name="invoice_draft_count"/>
+                            <field name="invoice_posted_count"/>
+                            <field name="invoice_paid_count"/>
+                        </group>
+                    </group>
+                </page>
+                <page string="Arahan Direktur" name="director_notes">
+                    <field name="director_notes" nolabel="1" placeholder="Belum ada arahan Direktur."/>
+                </page>
+            </xpath>
+            <xpath expr="//div[hasclass('oe_chatter')]/field[@name='message_follower_ids']" position="after">
+                <field name="activity_ids"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="yorkjaya_project_dashboard_action" model="ir.actions.act_window">
+        <field name="name">Dashboard Pemantauan Proyek</field>
+        <field name="res_model">yorkjaya.project</field>
+        <field name="view_mode">kanban,graph,pivot,tree,form</field>
+        <field name="search_view_id" ref="yorkjaya_project_dashboard_view_search"/>
+        <field name="groups_id" eval="[(4, ref('group_yorkjaya_manager'))]"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'kanban', 'view_id': ref('yorkjaya_project_dashboard_view_kanban')}),
+            (0, 0, {'view_mode': 'graph', 'view_id': ref('yorkjaya_project_dashboard_view_graph')}),
+            (0, 0, {'view_mode': 'pivot', 'view_id': ref('yorkjaya_project_dashboard_view_pivot')}),
+            (0, 0, {'view_mode': 'tree', 'view_id': ref('yorkjaya_project_dashboard_view_tree')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('yorkjaya_project_view_form')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Belum ada proyek untuk dipantau</p>
+            <p>Proyek yang didaftarkan di menu Proyek &amp; PO akan tampil di sini beserta progres, QC, BAPP, dan status penagihan.</p>
+        </field>
+    </record>
+</odoo>
