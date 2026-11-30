@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- F-05 / FR-11: dicek tiap jam agar penanda Terlambat cepat muncul -->
+        <record id="ir_cron_check_overdue_tasks" model="ir.cron">
+            <field name="name">YMB: Cek Keterlambatan Task</field>
+            <field name="model_id" ref="model_yorkjaya_task"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_check_overdue_tasks()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">hours</field>
+            <field name="numbercall">-1</field>
+            <field name="doall" eval="False"/>
+            <field name="active" eval="True"/>
+        </record>
+
+        <!-- F-05 / FR-11: menjelang akhir hari kerja, 16.00 WIB = 09.00 UTC -->
+        <record id="ir_cron_daily_progress_reminder" model="ir.cron">
+            <field name="name">YMB: Pengingat Progres Harian</field>
+            <field name="model_id" ref="model_yorkjaya_task"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_daily_progress_reminder()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="nextcall" eval="(DateTime.now() + timedelta(days=1)).strftime('%Y-%m-%d 09:00:00')"/>
+            <field name="numbercall">-1</field>
+            <field name="doall" eval="False"/>
+            <field name="active" eval="True"/>
+        </record>
+    </data>
+</odoo>

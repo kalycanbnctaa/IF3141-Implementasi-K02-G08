@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F-05 / FR-11: penanda keterlambatan pada view Penugasan Kerja (inherit view Orang 1) -->
+<odoo>
+    <record id="yorkjaya_task_view_tree_overdue" model="ir.ui.view">
+        <field name="name">yorkjaya.task.tree.overdue</field>
+        <field name="model">yorkjaya.task</field>
+        <field name="inherit_id" ref="yorkjaya_task_view_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='deadline_date']" position="attributes">
+                <attribute name="decoration-danger">is_overdue</attribute>
+                <attribute name="decoration-bf">is_overdue</attribute>
+            </xpath>
+            <xpath expr="//field[@name='deadline_date']" position="after">
+                <field name="is_overdue" column_invisible="True"/>
+                <field name="last_progress_date" optional="show"/>
+                <field name="activity_ids" widget="list_activity" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="yorkjaya_task_view_form_overdue" model="ir.ui.view">
+        <field name="name">yorkjaya.task.form.overdue</field>
+        <field name="model">yorkjaya.task</field>
+        <field name="inherit_id" ref="yorkjaya_task_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <field name="is_overdue" invisible="True"/>
+                <widget name="web_ribbon" title="Terlambat" bg_color="text-bg-danger" invisible="not is_overdue"/>
+            </xpath>
+            <xpath expr="//field[@name='deadline_date']" position="attributes">
+                <attribute name="decoration-danger">is_overdue</attribute>
+            </xpath>
+            <xpath expr="//field[@name='progress_percent']" position="after">
+                <field name="last_progress_date"/>
+            </xpath>
+            <xpath expr="//div[hasclass('oe_chatter')]/field[@name='message_follower_ids']" position="after">
+                <field name="activity_ids"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="yorkjaya_task_view_search_overdue" model="ir.ui.view">
+        <field name="name">yorkjaya.task.search.overdue</field>
+        <field name="model">yorkjaya.task</field>
+        <field name="inherit_id" ref="yorkjaya_task_view_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='filter_qc_ready']" position="after">
+                <separator/>
+                <filter name="filter_overdue" string="Terlambat" domain="[('is_overdue', '=', True)]"/>
+                <filter name="filter_my_activities" string="Aktivitas Saya"
+                        domain="[('activity_user_id', '=', uid)]"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
