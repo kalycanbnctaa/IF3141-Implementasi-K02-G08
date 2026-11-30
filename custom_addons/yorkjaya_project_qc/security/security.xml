@@ -5,34 +5,196 @@
         <field name="description">Hak akses operasional proyek, quality control, BAPP, dan penagihan PT Yorkjaya Maju Bersama.</field>
         <field name="sequence">20</field>
     </record>
+
+    <!-- ================================================================== -->
+    <!-- 5 Role Independen (FR-06 / UC-03 / QR-2 / OW-01 / OW-02)           -->
+    <!-- Tidak saling imply agar tidak terjadi kebocoran izin antar-role.   -->
+    <!-- ================================================================== -->
+
     <!-- 1. Project Supervisor / Field Supervisor -->
     <record id="group_yorkjaya_supervisor" model="res.groups">
         <field name="name">Project / Field Supervisor</field>
         <field name="category_id" ref="module_category_yorkjaya"/>
         <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        <field name="comment">Menginput laporan progres harian, foto bukti kerja, hasil checklist QC, dan mengelola BAPP hanya pada task yang ditugaskan. Tidak memiliki akses ke Dashboard maupun nominal kontrak/penagihan.</field>
     </record>
+
     <!-- 2. Finance and Accounting -->
     <record id="group_yorkjaya_finance" model="res.groups">
         <field name="name">Finance and Accounting</field>
         <field name="category_id" ref="module_category_yorkjaya"/>
         <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        <field name="comment">Akses baca pada data proyek/PO dan BAPP yang disetujui untuk memproses draft invoice, menerbitkan invoice final, dan mencatat pembayaran.</field>
     </record>
+
     <!-- 3. Project Manager / Service Manager -->
     <record id="group_yorkjaya_manager" model="res.groups">
         <field name="name">Project / Service Manager</field>
         <field name="category_id" ref="module_category_yorkjaya"/>
-        <field name="implied_ids" eval="[(4, ref('group_yorkjaya_supervisor'))]"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        <field name="comment">Mengelola proyek dan PO, menugaskan supervisor dan teknisi, mengelola template QC, memantau dashboard, dan menindaklanjuti revisi BAPP.</field>
     </record>
+
     <!-- 4. Direktur -->
     <record id="group_yorkjaya_director" model="res.groups">
         <field name="name">Direktur</field>
         <field name="category_id" ref="module_category_yorkjaya"/>
-        <field name="implied_ids" eval="[(4, ref('group_yorkjaya_manager'))]"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        <field name="comment">Memantau dashboard progres proyek, status QC, BAPP, dan penagihan secara read-only serta memberikan arahan Direktur pada proyek.</field>
     </record>
+
     <!-- 5. Administrator Internal Odoo -->
     <record id="group_yorkjaya_admin" model="res.groups">
         <field name="name">Administrator Internal Odoo</field>
         <field name="category_id" ref="module_category_yorkjaya"/>
-        <field name="implied_ids" eval="[(4, ref('group_yorkjaya_supervisor')), (4, ref('group_yorkjaya_manager')), (4, ref('base.group_erp_manager'))]"/>
+        <field name="implied_ids" eval="[
+            (4, ref('base.group_user')),
+            (4, ref('base.group_erp_manager')),
+            (4, ref('base.group_partner_manager')),
+        ]"/>
+        <field name="users" eval="[(4, ref('base.user_root')), (4, ref('base.user_admin'))]"/>
+        <field name="comment">Mengelola akun pengguna, grup, hak akses, dan pemeliharaan dasar Odoo (OW-01). Tidak otomatis melihat data keuangan/nominal kontrak.</field>
+    </record>
+
+    <!-- ================================================================== -->
+    <!-- Record Rules (Isolasi Data Antar-Role / QR-2)                      -->
+    <!-- ================================================================== -->
+
+    <!-- yorkjaya.project -->
+    <record id="rule_yorkjaya_project_supervisor" model="ir.rule">
+        <field name="name">Yorkjaya Project: Supervisor hanya melihat proyek yang ditugaskan</field>
+        <field name="model_id" ref="model_yorkjaya_project"/>
+        <field name="domain_force">[('task_ids.supervisor_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('group_yorkjaya_supervisor'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_yorkjaya_project_all" model="ir.rule">
+        <field name="name">Yorkjaya Project: Manager, Direktur, Finance, dan Admin melihat seluruh proyek</field>
+        <field name="model_id" ref="model_yorkjaya_project"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[
+            (4, ref('group_yorkjaya_manager')),
+            (4, ref('group_yorkjaya_director')),
+            (4, ref('group_yorkjaya_finance')),
+            (4, ref('group_yorkjaya_admin')),
+        ]"/>
+    </record>
+
+    <!-- yorkjaya.task -->
+    <record id="rule_yorkjaya_task_supervisor" model="ir.rule">
+        <field name="name">Yorkjaya Task: Supervisor hanya mengakses task yang ditugaskan</field>
+        <field name="model_id" ref="model_yorkjaya_task"/>
+        <field name="domain_force">[('supervisor_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('group_yorkjaya_supervisor'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_yorkjaya_task_all" model="ir.rule">
+        <field name="name">Yorkjaya Task: Manager, Direktur, Finance, dan Admin melihat seluruh task</field>
+        <field name="model_id" ref="model_yorkjaya_task"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[
+            (4, ref('group_yorkjaya_manager')),
+            (4, ref('group_yorkjaya_director')),
+            (4, ref('group_yorkjaya_finance')),
+            (4, ref('group_yorkjaya_admin')),
+        ]"/>
+    </record>
+
+    <!-- yorkjaya.progress.report -->
+    <record id="rule_yorkjaya_progress_report_supervisor" model="ir.rule">
+        <field name="name">Yorkjaya Progress Report: Supervisor hanya mengelola laporan pada task miliknya</field>
+        <field name="model_id" ref="model_yorkjaya_progress_report"/>
+        <field name="domain_force">[('task_id.supervisor_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('group_yorkjaya_supervisor'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_yorkjaya_progress_report_all" model="ir.rule">
+        <field name="name">Yorkjaya Progress Report: Manager, Direktur, Finance, dan Admin melihat seluruh laporan</field>
+        <field name="model_id" ref="model_yorkjaya_progress_report"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[
+            (4, ref('group_yorkjaya_manager')),
+            (4, ref('group_yorkjaya_director')),
+            (4, ref('group_yorkjaya_finance')),
+            (4, ref('group_yorkjaya_admin')),
+        ]"/>
+    </record>
+
+    <!-- yorkjaya.progress.photo -->
+    <record id="rule_yorkjaya_progress_photo_supervisor" model="ir.rule">
+        <field name="name">Yorkjaya Progress Photo: Supervisor hanya mengelola foto pada task miliknya</field>
+        <field name="model_id" ref="model_yorkjaya_progress_photo"/>
+        <field name="domain_force">[('report_id.task_id.supervisor_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('group_yorkjaya_supervisor'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_yorkjaya_progress_photo_all" model="ir.rule">
+        <field name="name">Yorkjaya Progress Photo: Manager, Direktur, Finance, dan Admin melihat seluruh foto</field>
+        <field name="model_id" ref="model_yorkjaya_progress_photo"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[
+            (4, ref('group_yorkjaya_manager')),
+            (4, ref('group_yorkjaya_director')),
+            (4, ref('group_yorkjaya_finance')),
+            (4, ref('group_yorkjaya_admin')),
+        ]"/>
+    </record>
+
+    <!-- yorkjaya.bapp -->
+    <record id="rule_yorkjaya_bapp_supervisor" model="ir.rule">
+        <field name="name">Yorkjaya BAPP: Supervisor hanya mengelola BAPP pada task miliknya</field>
+        <field name="model_id" ref="model_yorkjaya_bapp"/>
+        <field name="domain_force">[('task_id.supervisor_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('group_yorkjaya_supervisor'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_yorkjaya_bapp_all" model="ir.rule">
+        <field name="name">Yorkjaya BAPP: Manager, Direktur, Finance, dan Admin melihat seluruh BAPP</field>
+        <field name="model_id" ref="model_yorkjaya_bapp"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[
+            (4, ref('group_yorkjaya_manager')),
+            (4, ref('group_yorkjaya_director')),
+            (4, ref('group_yorkjaya_finance')),
+            (4, ref('group_yorkjaya_admin')),
+        ]"/>
+    </record>
+
+    <!-- yorkjaya.bapp.qc.line -->
+    <record id="rule_yorkjaya_bapp_qc_line_supervisor" model="ir.rule">
+        <field name="name">Yorkjaya BAPP QC Line: Supervisor hanya mengakses lampiran QC pada task miliknya</field>
+        <field name="model_id" ref="model_yorkjaya_bapp_qc_line"/>
+        <field name="domain_force">[('bapp_id.task_id.supervisor_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('group_yorkjaya_supervisor'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_yorkjaya_bapp_qc_line_all" model="ir.rule">
+        <field name="name">Yorkjaya BAPP QC Line: Manager, Direktur, Finance, dan Admin melihat seluruh lampiran QC</field>
+        <field name="model_id" ref="model_yorkjaya_bapp_qc_line"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[
+            (4, ref('group_yorkjaya_manager')),
+            (4, ref('group_yorkjaya_director')),
+            (4, ref('group_yorkjaya_finance')),
+            (4, ref('group_yorkjaya_admin')),
+        ]"/>
     </record>
 </odoo>

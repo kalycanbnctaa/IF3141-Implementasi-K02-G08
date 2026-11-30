@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- ================================================================== -->
+    <!-- Seed Akun Pengguna Tiap Role PT Yorkjaya Maju Bersama (FR-06/IW-03) -->
+    <!-- Password default seluruh akun demo/seed: yorkjaya123               -->
+    <!-- ================================================================== -->
+
+    <!-- 1. Administrator Internal Odoo (OW-01 / A-05) -->
+    <record id="user_yorkjaya_admin" model="res.users">
+        <field name="name">Admin Internal YMB</field>
+        <field name="login">admin.ymb@yorkjaya.com</field>
+        <field name="email">admin.ymb@yorkjaya.com</field>
+        <field name="password">yorkjaya123</field>
+        <field name="tz">Asia/Jakarta</field>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('yorkjaya_project_qc.group_yorkjaya_admin')])]"/>
+    </record>
+
+    <!-- 2. Direktur (JB-01 / A-04) -->
+    <record id="user_yorkjaya_director" model="res.users">
+        <field name="name">Ir. Budi Nikanor (Direktur)</field>
+        <field name="login">direktur@yorkjaya.com</field>
+        <field name="email">direktur@yorkjaya.com</field>
+        <field name="password">yorkjaya123</field>
+        <field name="tz">Asia/Jakarta</field>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('yorkjaya_project_qc.group_yorkjaya_director')])]"/>
+    </record>
+
+    <!-- 3. Project Manager (JB-03 / A-01) -->
+    <record id="user_yorkjaya_project_manager" model="res.users">
+        <field name="name">Andi Pratama (Project Manager)</field>
+        <field name="login">pm@yorkjaya.com</field>
+        <field name="email">pm@yorkjaya.com</field>
+        <field name="password">yorkjaya123</field>
+        <field name="tz">Asia/Jakarta</field>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('yorkjaya_project_qc.group_yorkjaya_manager')])]"/>
+    </record>
+
+    <!-- 4. Service Manager (JB-02 / A-01) -->
+    <record id="user_yorkjaya_service_manager" model="res.users">
+        <field name="name">Dedi Kurniawan (Service Manager)</field>
+        <field name="login">sm@yorkjaya.com</field>
+        <field name="email">sm@yorkjaya.com</field>
+        <field name="password">yorkjaya123</field>
+        <field name="tz">Asia/Jakarta</field>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('yorkjaya_project_qc.group_yorkjaya_manager')])]"/>
+    </record>
+
+    <!-- 5. Project Supervisor (JB-05 / A-02) -->
+    <record id="user_yorkjaya_project_supervisor" model="res.users">
+        <field name="name">Rudi Hartono (Project Supervisor)</field>
+        <field name="login">psup@yorkjaya.com</field>
+        <field name="email">psup@yorkjaya.com</field>
+        <field name="password">yorkjaya123</field>
+        <field name="tz">Asia/Jakarta</field>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('yorkjaya_project_qc.group_yorkjaya_supervisor')])]"/>
+    </record>
+
+    <!-- 6. Field Supervisor (JB-10 / A-02) -->
+    <record id="user_yorkjaya_field_supervisor" model="res.users">
+        <field name="name">Agus Santoso (Field Supervisor)</field>
+        <field name="login">fsup@yorkjaya.com</field>
+        <field name="email">fsup@yorkjaya.com</field>
+        <field name="password">yorkjaya123</field>
+        <field name="tz">Asia/Jakarta</field>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('yorkjaya_project_qc.group_yorkjaya_supervisor')])]"/>
+    </record>
+
+    <!-- 7. Finance and Accounting (JB-07 / A-03) -->
+    <record id="user_yorkjaya_finance" model="res.users">
+        <field name="name">Siti Rahmawati (Finance &amp; Accounting)</field>
+        <field name="login">finance@yorkjaya.com</field>
+        <field name="email">finance@yorkjaya.com</field>
+        <field name="password">yorkjaya123</field>
+        <field name="tz">Asia/Jakarta</field>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('yorkjaya_project_qc.group_yorkjaya_finance')])]"/>
+    </record>
+
+    <!-- ================================================================== -->
+    <!-- Data Pegawai Teknisi Lapangan (JB-09 / IW-03 / OW-02)              -->
+    <!-- Sesuai batasan MS 2 & MS 3, teknisi tidak memiliki akun login Odoo -->
+    <!-- ================================================================== -->
+    <record id="employee_yorkjaya_tech_1" model="hr.employee">
+        <field name="name">Hendra Wijaya</field>
+        <field name="job_title">Teknisi Tetap HVAC</field>
+    </record>
+    <record id="employee_yorkjaya_tech_2" model="hr.employee">
+        <field name="name">Slamet Riyadi</field>
+        <field name="job_title">Teknisi Tetap Chiller</field>
+    </record>
+    <record id="employee_yorkjaya_tech_3" model="hr.employee">
+        <field name="name">Bambang Supriyanto</field>
+        <field name="job_title">Teknisi Harian HVAC</field>
+    </record>
+</odoo>

@@ -13,10 +13,12 @@
         "security/ir.model.access.csv",
         # 2. Data Awal (Sequence & Master Seed)
         "data/sequence_data.xml",
+        "data/seed_users_data.xml",
         "data/ir_cron_data.xml",
         # 3. Views (Tampilan Fitur Orang 1 - Orang 6)
         "views/project_po_views.xml",
         "views/task_views.xml",
+        "views/progress_views.xml",
         "views/notification_views.xml",
         "views/bapp_views.xml",
         # --- Tambahkan views baru di atas baris ini ---
