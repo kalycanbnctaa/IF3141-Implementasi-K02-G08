@@ -2,9 +2,10 @@ from datetime import timedelta
 
 from odoo import fields
 from odoo.exceptions import UserError, ValidationError
-from odoo.tests.common import TransactionCase
+from odoo.tests.common import TransactionCase, tagged
 
 
+@tagged("post_install", "-at_install", "yorkjaya_project_qc")
 class TestProjectPO(TransactionCase):
     @classmethod
     def setUpClass(cls):
@@ -31,12 +32,12 @@ class TestProjectPO(TransactionCase):
 
     def test_project_valid_and_invalid_transitions(self):
         self.assertTrue(self.project.code.startswith("PRJ/"))
-        with self.assertRaises(UserError):
-            self.project.action_submit_qc()
         self.project.action_start_project()
         self.assertEqual(self.project.state, "in_progress")
         self.project.action_submit_qc()
         self.assertEqual(self.project.state, "qc_review")
+        with self.assertRaises(UserError):
+            self.project.action_start_project()
 
     def test_task_valid_and_invalid_transitions(self):
         self.assertTrue(self.task.code.startswith("TSK/"))

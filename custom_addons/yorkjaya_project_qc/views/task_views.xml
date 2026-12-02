@@ -27,7 +27,7 @@
                     <button name="action_ready_qc" type="object" string="Siap Inspeksi QC"
                             class="btn-primary" invisible="state != 'working'"/>
                     <field name="state" widget="statusbar"
-                           statusbar_visible="assigned,working,qc_ready,approved"/>
+                           statusbar_visible="assigned,working,qc_ready,approved,bapp_submitted,bapp_approved"/>
                 </header>
                 <sheet>
                     <div class="oe_title">
@@ -37,7 +37,8 @@
                         <group>
                             <field name="project_id"/>
                             <field name="name"/>
-                            <field name="supervisor_id"/>
+                            <field name="supervisor_id"
+                                   domain="[('groups_id', 'in', [%(yorkjaya_project_qc.group_yorkjaya_supervisor)d])]"/>
                         </group>
                         <group>
                             <field name="technician_ids" widget="many2many_tags"/>
