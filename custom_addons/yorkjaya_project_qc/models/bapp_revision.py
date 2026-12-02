@@ -43,7 +43,9 @@ class YorkjayaBappRevisionExt(models.Model):
         for rec in self:
             items = rec.followup_ids
             rec.followup_count = len(items)
-            rec.all_revisions_completed = bool(items) and all(item.fix_status == "verified" for item in items)
+            rec.all_revisions_completed = bool(items) and all(
+                item.fix_status == "verified" for item in items
+            )
 
     @api.depends("invoice_ids", "invoice_ids.state")
     def _compute_invoice_id(self):
@@ -53,8 +55,11 @@ class YorkjayaBappRevisionExt(models.Model):
 
     def action_open_reject_wizard(self):
         self.ensure_one()
+        self._check_bapp_operator_permission()
         if self.acceptance_status != "submitted":
-            raise UserError(_("Penolakan hanya dapat dicatat untuk BAPP berstatus Diajukan ke Pelanggan."))
+            raise UserError(
+                _("Penolakan hanya dapat dicatat untuk BAPP berstatus Diajukan ke Pelanggan.")
+            )
         return {
             "name": _("Catat Penolakan BAPP & Tindak Lanjut"),
             "type": "ir.actions.act_window",
@@ -69,40 +74,22 @@ class YorkjayaBappRevisionExt(models.Model):
         }
 
     def _return_task_and_project_to_work(self):
-        """Mengembalikan task dan proyek ke tahap pengerjaan serta mereset verifikasi QC."""
+        """Mengembalikan task dan proyek ke tahap pengerjaan serta mereset hasil & verifikasi QC."""
         self.ensure_one()
-        task_states = dict(self.task_id._fields["state"].selection)
-        if "working" in task_states:
-            self.task_id.sudo().write({"state": "working"})
-        elif "in_progress" in task_states:
-            self.task_id.sudo().write({"state": "in_progress"})
-        proj_states = dict(self.project_id._fields["state"].selection)
-        if "in_progress" in proj_states:
-            self.project_id.sudo().write({"state": "in_progress"})
-        if "yorkjaya.qc.result" in self.env:
-            qc_items = self.env["yorkjaya.qc.result"].sudo().search([("task_id", "=", self.task_id.id)])
-            if qc_items and "is_verified" in qc_items._fields:
-                qc_items.write({"is_verified": False})
+        self.task_id.sudo().write({"state": "working"})
+        self.project_id._ymb_sync_operational_state()
+        qc_items = self.env["yorkjaya.qc.result"].sudo().search(
+            [("task_id", "=", self.task_id.id)]
+        )
+        if qc_items:
+            qc_items.write({"is_verified": False, "result_status": "pending"})
 
     def _apply_bapp_rejection(self, pic_user=False, deadline_date=False, assign_immediately=False):
-        """Mencatat penolakan BAPP melalui wizard, membuat butir revisi idempoten, dan mengirim notifikasi."""
+        """Helper tunggal penolakan BAPP (dipakai oleh wizard maupun tombol langsung di form BAPP)."""
         self.ensure_one()
-        if self.acceptance_status != "submitted":
-            raise UserError(_("Penolakan hanya dapat dicatat untuk BAPP berstatus Diajukan ke Pelanggan."))
-        if not self.customer_representative or not self.customer_representative.strip():
-            raise ValidationError(_("Nama Perwakilan Pelanggan wajib diisi sebelum mencatat penolakan BAPP."))
-        if not self.rejection_notes or not self.rejection_notes.strip():
-            raise ValidationError(
-                _("Catatan penolakan pelanggan wajib diisi (tuliskan satu butir perbaikan per baris).")
-            )
-        resp_date = self.customer_response_date or fields.Date.context_today(self)
-        self.write(
-            {
-                "acceptance_status": "rejected",
-                "customer_response_date": resp_date,
-            }
-        )
-        self._return_task_and_project_to_work()
+        self._validate_rejection_inputs()
+        resp_date = self._execute_rejection_state_transition()
+
         lines = [line.strip() for line in self.rejection_notes.splitlines() if line.strip()]
         existing_items = set(self.followup_ids.mapped("item_to_fix"))
         created_revisions = self.env["yorkjaya.bapp.revision"]
@@ -122,7 +109,7 @@ class YorkjayaBappRevisionExt(models.Model):
             if assign_immediately and pic_user and deadline_date:
                 rev_vals["fix_status"] = "assigned"
                 rev_vals["assigned_by_id"] = self.env.user.id
-            created_revisions |= self.env["yorkjaya.bapp.revision"].create(rev_vals)
+            created_revisions |= self.env["yorkjaya.bapp.revision"].sudo().create(rev_vals)
 
         manager = self.project_id.manager_id
         note_html = plaintext2html(self.rejection_notes)
@@ -149,25 +136,21 @@ class YorkjayaBappRevisionExt(models.Model):
         return created_revisions
 
     def action_record_rejected(self):
-        """Menjaga konsistensi alur penolakan langsung dari form BAPP utama."""
-        res = super().action_record_rejected()
+        """Menjalankan alur penolakan BAPP tunggal tanpa duplikasi transisi maupun record revisi."""
         for rec in self:
-            rec._return_task_and_project_to_work()
-            if rec.project_id.manager_id:
-                rec.activity_schedule(
-                    "mail.mail_activity_data_todo",
-                    date_deadline=fields.Date.context_today(rec),
-                    summary=_("Penolakan BAPP: tetapkan PIC & tenggat perbaikan"),
-                    note=plaintext2html(rec.rejection_notes or ""),
-                    user_id=rec.project_id.manager_id.id,
-                )
-        return res
+            rec._apply_bapp_rejection()
+        return True
 
     def action_resubmit_after_revision(self):
         """Menerbitkan dokumen BAPP revisi baru setelah seluruh perbaikan lulus QC ulang (FR-12)."""
         self.ensure_one()
+        self._check_bapp_operator_permission()
         if self.acceptance_status != "rejected":
-            raise UserError(_("Pengajuan BAPP ulang hanya dapat dibuat dari dokumen BAPP yang berstatus Ditolak."))
+            raise UserError(
+                _(
+                    "Pengajuan BAPP ulang hanya dapat dibuat dari dokumen BAPP yang berstatus Ditolak."
+                )
+            )
         if not self.followup_ids or not self.all_revisions_completed:
             raise UserError(
                 _(
@@ -177,13 +160,23 @@ class YorkjayaBappRevisionExt(models.Model):
                 )
             )
         self.task_id.check_stage_gate_qc()
+        if self.task_id.state != "approved":
+            raise UserError(
+                _(
+                    "Status pekerjaan masih '%(state)s'. Tekan 'Selesaikan Pemeriksaan QC' pada paket pekerjaan "
+                    "hingga berstatus 'Lolos QC' sebelum membuat BAPP revisi baru.",
+                    state=self.task_id.state,
+                )
+            )
         existing_active = self.task_id.bapp_ids.filtered(
             lambda b: b.acceptance_status in ("draft", "submitted", "approved")
         )
         if existing_active:
             new_bapp = existing_active[0]
         else:
-            next_rev = max(self.task_id.bapp_ids.mapped("revision_count") or [self.revision_count]) + 1
+            next_rev = (
+                max(self.task_id.bapp_ids.mapped("revision_count") or [self.revision_count]) + 1
+            )
             new_bapp = self.env["yorkjaya.bapp"].create(
                 {
                     "project_id": self.project_id.id,
@@ -198,7 +191,6 @@ class YorkjayaBappRevisionExt(models.Model):
                     ),
                 }
             )
-            new_bapp._populate_bapp_snapshot()
         return {
             "name": _("Dokumen BAPP Revisi"),
             "type": "ir.actions.act_window",
@@ -210,8 +202,7 @@ class YorkjayaBappRevisionExt(models.Model):
 
 
 class YorkjayaTaskRevisionExt(models.Model):
-    _name = "yorkjaya.task"
-    _inherit = ["yorkjaya.task", "mail.activity.mixin"]
+    _inherit = "yorkjaya.task"
 
     bapp_revision_ids = fields.One2many(
         "yorkjaya.bapp.revision",
@@ -333,24 +324,75 @@ class YorkjayaBappRevision(models.Model):
     @api.constrains("deadline_date", "project_id")
     def _check_deadline_date(self):
         for rec in self:
-            if rec.deadline_date and rec.project_id.start_date and rec.deadline_date < rec.project_id.start_date:
+            if (
+                rec.deadline_date
+                and rec.project_id.start_date
+                and rec.deadline_date < rec.project_id.start_date
+            ):
                 raise ValidationError(
                     _("Batas waktu perbaikan tidak boleh lebih awal dari tanggal mulai proyek.")
+                )
+
+    @api.constrains("bapp_id")
+    def _check_bapp_rejected(self):
+        for rec in self:
+            if rec.bapp_id and rec.bapp_id.acceptance_status != "rejected":
+                raise ValidationError(
+                    _(
+                        "Tindak lanjut perbaikan hanya dapat dibuat untuk dokumen BAPP yang berstatus Ditolak."
+                    )
                 )
 
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
+            if vals.get("bapp_id"):
+                bapp = self.env["yorkjaya.bapp"].sudo().browse(vals["bapp_id"])
+                if not bapp.exists() or bapp.acceptance_status != "rejected":
+                    raise ValidationError(
+                        _(
+                            "Tindak lanjut perbaikan hanya dapat dibuat pada BAPP yang berstatus Ditolak."
+                        )
+                    )
+                if not self._is_manager_or_admin():
+                    allowed_users = bapp.supervisor_id | bapp.task_id.supervisor_id
+                    if self.env.user not in allowed_users:
+                        raise AccessError(
+                            _(
+                                "Anda tidak berwenang membuat butir perbaikan untuk dokumen BAPP '%(bapp)s'.",
+                                bapp=bapp.name,
+                            )
+                        )
+                vals["project_id"] = bapp.project_id.id
+                vals["task_id"] = bapp.task_id.id
             if vals.get("code", _("New")) == _("New"):
-                vals["code"] = self.env["ir.sequence"].next_by_code("yorkjaya.bapp.revision") or _("New")
-            if vals.get("bapp_id") and (not vals.get("project_id") or not vals.get("task_id")):
-                bapp = self.env["yorkjaya.bapp"].browse(vals["bapp_id"])
-                vals.setdefault("project_id", bapp.project_id.id)
-                vals.setdefault("task_id", bapp.task_id.id)
+                vals["code"] = (
+                    self.env["ir.sequence"].next_by_code("yorkjaya.bapp.revision")
+                    or _("New")
+                )
         records = super().create(vals_list)
         for rec in records.filtered(lambda r: r.fix_status == "assigned" and r.pic_user_id):
             rec._schedule_pic_activity()
         return records
+
+    def write(self, vals):
+        if not self.env.su:
+            if "fix_status" in vals:
+                raise UserError(
+                    _(
+                        "Status tindak lanjut perbaikan tidak dapat diubah secara langsung. Gunakan tombol aksi resmi yang tersedia."
+                    )
+                )
+            if "bapp_id" in vals or "project_id" in vals or "task_id" in vals:
+                raise UserError(
+                    _(
+                        "Referensi BAPP, Proyek, dan Task pada butir perbaikan tidak dapat diubah setelah dibuat."
+                    )
+                )
+            manager_only_fields = {"pic_user_id", "deadline_date", "item_to_fix", "assigned_by_id"}
+            if manager_only_fields & set(vals.keys()):
+                self._check_manager_permission()
+        return super().write(vals)
 
     def _schedule_pic_activity(self):
         self.ensure_one()
@@ -365,15 +407,35 @@ class YorkjayaBappRevision(models.Model):
             user_id=self.pic_user_id.id,
         )
 
+    def _is_manager_or_admin(self):
+        return (
+            self.env.su
+            or self.env.user.has_group("yorkjaya_project_qc.group_yorkjaya_manager")
+            or self.env.user.has_group("base.group_system")
+        )
+
     def _check_manager_permission(self):
-        if (
-            not self.env.is_superuser()
-            and not self.env.user.has_group("yorkjaya_project_qc.group_yorkjaya_manager")
-            and not self.env.user.has_group("base.group_system")
-        ):
+        if not self._is_manager_or_admin():
             raise AccessError(
-                _("Hanya Project Manager yang berwenang menetapkan PIC dan batas waktu perbaikan BAPP.")
+                _("Hanya Project Manager atau Administrator yang berwenang melakukan tindakan ini.")
             )
+
+    def _check_revision_operator_permission(self):
+        """Memastikan hanya PIC perbaikan, Supervisor task terkait, atau Project Manager/Admin
+        yang dapat menindaklanjuti butir revisi BAPP.
+        """
+        if self._is_manager_or_admin():
+            return
+        user = self.env.user
+        for rec in self:
+            allowed_users = rec.pic_user_id | rec.task_id.supervisor_id
+            if user not in allowed_users:
+                raise AccessError(
+                    _(
+                        "Akses ditolak: Anda bukan PIC perbaikan maupun Supervisor untuk task '%(task)s'.",
+                        task=rec.task_id.name,
+                    )
+                )
 
     def action_assign_pic(self):
         """UC-10: Project Manager menetapkan PIC & batas waktu perbaikan (open -> assigned)."""
@@ -386,10 +448,14 @@ class YorkjayaBappRevision(models.Model):
                     )
                 )
             if not rec.pic_user_id:
-                raise ValidationError(_("PIC Perbaikan wajib dipilih sebelum menugaskan perbaikan."))
+                raise ValidationError(
+                    _("PIC Perbaikan wajib dipilih sebelum menugaskan perbaikan.")
+                )
             if not rec.deadline_date:
-                raise ValidationError(_("Batas Waktu Perbaikan wajib diisi sebelum menugaskan perbaikan."))
-            rec.write(
+                raise ValidationError(
+                    _("Batas Waktu Perbaikan wajib diisi sebelum menugaskan perbaikan.")
+                )
+            rec.sudo().write(
                 {
                     "fix_status": "assigned",
                     "assigned_by_id": self.env.user.id,
@@ -409,17 +475,22 @@ class YorkjayaBappRevision(models.Model):
 
     def action_mark_fixed(self):
         """UC-10: Supervisor menyelesaikan perbaikan fisik lapangan (assigned -> fixed)."""
+        self._check_revision_operator_permission()
         for rec in self:
             if rec.fix_status != "assigned":
                 raise UserError(
-                    _("Hanya butir perbaikan berstatus Dalam Perbaikan yang dapat ditandai selesai diperbaiki.")
+                    _(
+                        "Hanya butir perbaikan berstatus Dalam Perbaikan yang dapat ditandai selesai diperbaiki."
+                    )
                 )
             if not rec.repair_notes or not rec.repair_notes.strip():
                 raise ValidationError(
-                    _("Catatan hasil perbaikan lapangan wajib diisi sebagai bukti tindak lanjut perbaikan.")
+                    _(
+                        "Catatan hasil perbaikan lapangan wajib diisi sebagai bukti tindak lanjut perbaikan."
+                    )
                 )
             today = fields.Date.context_today(rec)
-            rec.write(
+            rec.sudo().write(
                 {
                     "fix_status": "fixed",
                     "completion_date": today,
@@ -436,27 +507,25 @@ class YorkjayaBappRevision(models.Model):
             )
             siblings = rec.bapp_id.followup_ids
             if siblings and all(item.fix_status in ("fixed", "verified") for item in siblings):
-                if "qc_ready" in dict(rec.task_id._fields["state"].selection) and rec.task_id.state == "working":
+                if rec.task_id.state == "working":
                     rec.task_id.sudo().write({"state": "qc_ready"})
-                if (
-                    "qc_review" in dict(rec.project_id._fields["state"].selection)
-                    and rec.project_id.state == "in_progress"
-                ):
-                    rec.project_id.sudo().write({"state": "qc_review"})
+                rec.project_id._ymb_sync_operational_state()
         return True
 
     def action_verify_re_qc(self):
-        """UC-10: Verifikasi kelulusan siklus QC ulang atas perbaikan BAPP (fixed -> verified)."""
+        """UC-10: Project/Service Manager memverifikasi kelulusan QC ulang (fixed -> verified).
+        Dibatasi ke Manager agar pelaksana perbaikan tidak memverifikasi pekerjaannya sendiri.
+        """
+        self._check_manager_permission()
         for rec in self:
             if rec.fix_status != "fixed":
                 raise UserError(
-                    _("Verifikasi QC ulang hanya dapat dilakukan setelah perbaikan ditandai Selesai Diperbaiki.")
+                    _(
+                        "Verifikasi QC ulang hanya dapat dilakukan setelah perbaikan ditandai Selesai Diperbaiki."
+                    )
                 )
-            if hasattr(rec.task_id, "check_stage_gate_qc") and "yorkjaya.qc.result" in self.env:
-                qc_exists = self.env["yorkjaya.qc.result"].search_count([("task_id", "=", rec.task_id.id)])
-                if qc_exists:
-                    rec.task_id.check_stage_gate_qc()
-            rec.write(
+            rec.task_id.check_stage_gate_qc()
+            rec.sudo().write(
                 {
                     "fix_status": "verified",
                     "re_qc_passed": True,
@@ -472,21 +541,33 @@ class YorkjayaBappRevision(models.Model):
             )
             siblings = rec.bapp_id.followup_ids
             if siblings and all(item.fix_status == "verified" for item in siblings):
-                if "qc_ready" in dict(rec.task_id._fields["state"].selection):
+                if rec.task_id.state == "working":
                     rec.task_id.sudo().write({"state": "qc_ready"})
         return True
 
     def action_reopen_repair(self):
         """Mengembalikan butir perbaikan ke pengerjaan jika hasil QC ulang belum memenuhi standar."""
+        self._check_manager_permission()
         for rec in self:
             if rec.fix_status not in ("fixed", "verified"):
-                raise UserError(_("Hanya butir berstatus Selesai Diperbaiki atau Terverifikasi yang dapat dibuka ulang."))
-            rec.write(
+                raise UserError(
+                    _(
+                        "Hanya butir berstatus Selesai Diperbaiki atau Terverifikasi yang dapat dibuka ulang."
+                    )
+                )
+            rec.sudo().write(
                 {
                     "fix_status": "assigned",
                     "re_qc_passed": False,
                 }
             )
             rec.bapp_id._return_task_and_project_to_work()
-            rec._schedule_pic_activity()
+            rec.message_post(
+                body=Markup("<p>%s</p>")
+                % _(
+                    "Butir perbaikan '%(code)s' dibuka ulang oleh %(user)s karena belum memenuhi standar QC ulang.",
+                    code=rec.code,
+                    user=self.env.user.name,
+                )
+            )
         return True

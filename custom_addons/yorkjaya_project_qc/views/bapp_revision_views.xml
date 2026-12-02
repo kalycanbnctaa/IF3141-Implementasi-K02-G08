@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Pop-up Wizard Penolakan BAPP (FR-12 / F-10 / UC-10) -->
     <record id="yorkjaya_bapp_reject_wizard_view_form" model="ir.ui.view">
         <field name="name">yorkjaya.bapp.reject.wizard.form</field>
         <field name="model">yorkjaya.bapp.reject.wizard</field>
@@ -42,19 +41,12 @@
         <field name="target">new</field>
     </record>
 
-    <!-- Inherit Form BAPP Utama (view_yorkjaya_bapp_form) untuk Wizard Penolakan, BAPP Revisi, & Link Invoice -->
     <record id="view_yorkjaya_bapp_form_inherit_revision" model="ir.ui.view">
         <field name="name">yorkjaya.bapp.form.inherit.revision</field>
         <field name="model">yorkjaya.bapp</field>
         <field name="inherit_id" ref="yorkjaya_project_qc.view_yorkjaya_bapp_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//button[@name='action_record_rejected']" position="before">
-                <button name="action_open_reject_wizard"
-                        string="Catat Ditolak (Wizard)"
-                        type="object"
-                        class="btn-danger"
-                        invisible="acceptance_status != 'submitted'"
-                        groups="yorkjaya_project_qc.group_yorkjaya_supervisor,yorkjaya_project_qc.group_yorkjaya_manager"/>
+            <xpath expr="//button[@name='action_open_reject_wizard']" position="after">
                 <button name="action_resubmit_after_revision"
                         string="Buat BAPP Revisi Baru"
                         type="object"
@@ -90,7 +82,6 @@
         </field>
     </record>
 
-    <!-- Tree, Form, Search, & Action untuk Tindak Lanjut Revisi BAPP (FR-12 / F-10) -->
     <record id="yorkjaya_bapp_revision_view_tree" model="ir.ui.view">
         <field name="name">yorkjaya.bapp.revision.tree</field>
         <field name="model">yorkjaya.bapp.revision</field>
@@ -237,28 +228,24 @@
         </field>
     </record>
 
-    <!-- Inherit Form Task (yorkjaya.task) untuk tab Riwayat Perbaikan BAPP -->
     <record id="yorkjaya_task_view_form_bapp_revision" model="ir.ui.view">
         <field name="name">yorkjaya.task.form.bapp.revision</field>
         <field name="model">yorkjaya.task</field>
         <field name="inherit_id" ref="yorkjaya_project_qc.yorkjaya_task_view_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//sheet" position="inside">
-                <notebook>
-                    <page string="Riwayat Perbaikan BAPP" name="bapp_revisions"
-                          invisible="not bapp_revision_ids">
-                        <field name="bapp_revision_ids" readonly="True">
-                            <tree>
-                                <field name="code"/>
-                                <field name="bapp_id"/>
-                                <field name="item_to_fix"/>
-                                <field name="pic_user_id"/>
-                                <field name="deadline_date"/>
-                                <field name="fix_status" widget="badge"/>
-                            </tree>
-                        </field>
-                    </page>
-                </notebook>
+            <xpath expr="//notebook[@name='task_notebook']" position="inside">
+                <page string="Riwayat Perbaikan BAPP" name="bapp_revisions" invisible="not bapp_revision_ids">
+                    <field name="bapp_revision_ids" readonly="True">
+                        <tree>
+                            <field name="code"/>
+                            <field name="bapp_id"/>
+                            <field name="item_to_fix"/>
+                            <field name="pic_user_id"/>
+                            <field name="deadline_date"/>
+                            <field name="fix_status" widget="badge"/>
+                        </tree>
+                    </field>
+                </page>
             </xpath>
         </field>
     </record>
