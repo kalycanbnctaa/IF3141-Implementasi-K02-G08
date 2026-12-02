@@ -1,157 +1,132 @@
-# IF3141 Sistem Informasi — Sistem Manajemen Proyek, QC Lapangan, BAPP & Penagihan (`yorkjaya_project_qc`)
+# IF3141 Sistem Informasi: Sistem Manajemen Proyek, QC Lapangan, BAPP, dan Penagihan
 
-Aplikasi berbasis **Odoo 17 + PostgreSQL 16 (Docker)** untuk pengelolaan proyek instalasi, insulasi, maintenance, dan perbaikan HVAC/chiller pada **PT Yorkjaya Maju Bersama**. Modul utama berada di `custom_addons/yorkjaya_project_qc`.
+| Item | Isi |
+|---|---|
+| Kelompok | G08 |
+| Kelas | K02 |
+| Sistem | Sistem Manajemen Proyek dan Quality Control Lapangan Berbasis Odoo (`yorkjaya_project_qc`) |
+| Perusahaan | PT Yorkjaya Maju Bersama |
 
----
+| NIM | Nama |
+|---|---|
+| 13524017 | Aziza Dharma Putri |
+| 13524071 | Kalyca Nathania B. Manullang |
+| 13524077 | Yavie Azka Putra Araly |
+| 13524080 | Renuno Yuqa Frinardi |
+| 13524113 | Fauzan Mohamad Abdul Ghani |
+| 13524116 | Eliana Natalie Widjojo |
+
+## Deskripsi Sistem
+
+Sistem ini dibangun di atas Odoo 17 Community dan PostgreSQL 16 yang dijalankan lewat Docker. Sistem menggantikan progress report manual dan koordinasi lewat grup percakapan dengan satu tempat pencatatan untuk proyek, penugasan supervisor dan teknisi, progres harian beserta foto, pemeriksaan Quality Control (QC), Berita Acara Penyelesaian Pekerjaan (BAPP), dan penagihan.
+
+Setiap pekerjaan melewati tahapan Ditugaskan, Sedang Dikerjakan, Siap QC, Lolos QC, BAPP Diajukan, dan BAPP Disetujui. Pengajuan BAPP dikunci sampai seluruh butir wajib checklist QC lulus dan terverifikasi. Setelah BAPP disetujui pelanggan, sistem membuat draft invoice yang diperiksa dan diterbitkan oleh Finance and Accounting. Direktur dan manajer memantau progres, QC, BAPP, dan penagihan lewat dashboard, sedangkan setiap role hanya melihat data sesuai kewenangannya.
 
 ## Prasyarat
 
-- **Docker** (Docker Desktop di Windows/Mac) dan **Git**
-- **Python 3.11** (opsional, untuk lint/IDE autocomplete)
+- Docker (Docker Desktop di Windows atau Mac) dan Git
+- Python 3.11 (opsional, untuk lint dan autocomplete)
 
----
+## Cara Menjalankan Sistem
 
-## Quick Start
+Nama database mengikuti `ODOO_DB_NAME` pada file `.env` (bawaan `odoo_app`). Seluruh perintah di bawah memakai nama bawaan, sesuaikan jika kamu mengubahnya.
 
-1. **Salin dan sesuaikan file environment:**
+1. Salin file environment lalu ganti nilai `POSTGRES_PASSWORD` di `.env`.
    ```bash
-   cp .env.example .env        # Windows: copy .env.example .env
+   cp .env.example .env
    ```
-   Ubah nilai `POSTGRES_PASSWORD` (dan variabel lain jika diperlukan) di dalam `.env`.
-
-2. **Jalankan container Docker:**
+   ![Hasil langkah 1](docs/images/langkah-1.png)
+2. Jalankan container.
    ```bash
    docker compose up -d
    ```
-
-3. **Install modul `yorkjaya_project_qc` pada database aplikasi (`odoo_app`):**
+   ![Hasil langkah 2](docs/images/langkah-2.png)
+3. Install modul pada database `odoo_app`, lalu restart web.
    ```bash
-   docker compose run --rm web odoo -d odoo_app -i yorkjaya_project_qc --stop-after-init
+   docker compose run --rm web odoo -d odoo_app -i yorkjaya_project_qc --stop-after-init --without-demo=all
    docker compose restart web
    ```
+   ![Hasil langkah 3](docs/images/langkah-3.png)
+4. Buka `http://localhost:8069` dan login dengan salah satu akun pada tabel di bawah.
+   ![Hasil langkah 4](docs/images/langkah-4.png)
 
-4. **Buka aplikasi di browser:**
-   Akses `http://localhost:8069` dan login menggunakan akun bawaan atau akun role yang telah disiapkan (lihat tabel Akun Pengguna di bawah).
+## Akun dan Hak Akses
 
----
+Semua akun memakai password `yorkjaya123`. Ganti password jika dipakai di luar komputer lokal.
 
-## Akun Pengguna & Hak Akses (Role-Based Access Control)
+| Role | Login | Cakupan Akses Utama |
+|---|---|---|
+| Administrator Internal | `admin@ymb.example.com` | Mengelola pengguna dan hak akses |
+| Project Manager | `pm@ymb.example.com` | Proyek dan PO, penugasan, template QC, penetapan PIC revisi BAPP, verifikasi QC ulang, dashboard |
+| Service Manager | `sm@ymb.example.com` | Sama dengan Project Manager untuk pekerjaan servis |
+| Project Supervisor | `psup@ymb.example.com` | Progres harian, checklist QC, BAPP, dan perbaikan pada task miliknya |
+| Field Supervisor | `fsup@ymb.example.com` | Sama dengan Project Supervisor |
+| Finance and Accounting | `finance@ymb.example.com` | Nilai kontrak, draft dan final invoice, pencatatan pembayaran |
+| Direktur | `direktur@ymb.example.com` | Dashboard read-only dan pemberian arahan |
 
-Modul secara otomatis membuat 5 grup keamanan (`security/security.xml`) dan data pengguna awal (`data/seed_users_data.xml`):
+## Ringkasan Fitur
 
-| Role / Grup Odoo | Nama Pengguna | Login | Password Default | Cakupan Akses Utama |
-|---|---|---|---|---|
-| **Administrator** (`group_yorkjaya_admin`) | Administrator Sistem | `admin` / `admin.yorkjaya` | `admin` / `Yorkjaya123!` | Manajemen pengguna & hak akses, akses penuh seluruh modul operasional |
-| **Project / Service Manager** (`group_yorkjaya_manager`) | Budi Santoso | `manager.yorkjaya` | `Yorkjaya123!` | Buat/kelola Proyek & PO, Penugasan Kerja, Master Template QC, Verifikasi/Approval BAPP, Rekap Hasil QC, Dashboard |
-| **Supervisor Lapangan** (`group_yorkjaya_supervisor`) | Andi Pratama | `supervisor.yorkjaya` | `Yorkjaya123!` | Melihat task yang ditugaskan padanya, input Laporan Progres Harian + foto, isi & selesaikan Checklist QC, ajukan BAPP & tindak lanjut revisi |
-| **Finance** (`group_yorkjaya_finance`) | Sari Indah | `finance.yorkjaya` | `Yorkjaya123!` | Melihat Proyek & Nilai Kontrak, verifikasi & kelola Penagihan/Invoice proyek |
-| **Direktur** (`group_yorkjaya_director`) | Hendra Wijaya | `director.yorkjaya` | `Yorkjaya123!` | Monitoring operasional proyek, progres harian, rekap QC, BAPP, serta pemberian catatan evaluasi proyek |
+1. Manajemen proyek, PO, dan penugasan kerja
+2. Hak akses berbasis peran dan isolasi data per supervisor
+3. Laporan progres harian dengan foto bukti dan penanda input tertunda
+4. Template dan hasil checklist QC dengan putaran QC ulang, serta butir tambahan bersumber Kriteria Khusus PO
+5. Stage gate QC dan BAPP digital dengan cetak PDF
+6. Tindak lanjut penolakan BAPP sampai BAPP revisi diajukan
+7. Draft invoice otomatis, invoice final, pelunasan, dan cetak PDF
+8. Notifikasi keterlambatan, pengingat progres harian, dan dashboard
 
-> **Catatan Keamanan:** Segera ganti password akun setelah login pertama kali pada lingkungan non-lokal.
+## Alur Demo Revisi BAPP
 
----
+1. Supervisor mengajukan BAPP, lalu mencatat penolakan pelanggan lewat tombol Catat Ditolak.
+2. Project Manager menetapkan PIC dan tenggat pada tiap butir perbaikan.
+3. Supervisor mengisi catatan hasil perbaikan lalu menekan Tandai Selesai Diperbaiki.
+4. Setelah seluruh butir selesai diperbaiki, task kembali berstatus Siap QC. Supervisor mengisi ulang checklist QC dan menandai Terverifikasi.
+5. Project Manager menekan Verifikasi Lulus QC Ulang pada tiap butir perbaikan.
+6. Supervisor menekan Selesaikan Pemeriksaan QC sehingga task berstatus Lolos QC.
+7. Supervisor menekan Buat BAPP Revisi Baru, lalu mengajukannya kembali ke pelanggan.
 
-## Ringkasan Fitur Terintegrasi (`yorkjaya_project_qc`)
+## Batasan dan Perbedaan dengan Rancangan
 
-1. **Manajemen Proyek / PO & Penugasan Kerja:** Pencatatan proyek berdasarkan jenis pekerjaan (`instalasi`, `insulasi`, `maintenance`, `perbaikan`), nilai kontrak, tenggat waktu, serta distribusi task ke Supervisor Lapangan.
-2. **Keamanan & Isolasi Data (RBAC):** Pembatasan akses level model (`ir.model.access.csv`), record rule per Supervisor (`ir.rule`), dan pembatasan field sensitif seperti `contract_value`.
-3. **Laporan Progres Harian Lapangan:** Pencatatan persentase progres harian beserta unggahan bukti foto lapangan yang tersinkronisasi otomatis dengan progres task.
-4. **Master Template & Pemeriksaan QC Checklist:**
-   - Master template standar per jenis pekerjaan lengkap dengan kriteria lulus dan indikator butir wajib (`data/seed_qc_templates.xml`).
-   - Pengisian hasil pemeriksaan (`pass`/`fail`), catatan pemeriksaan, foto bukti, verifikasi butir, dukungan kriteria khusus PO, serta mekanisme QC ulang (*re-inspection round*) bila ada butir wajib yang gagal.
-5. **Stage Gate & BAPP Digital:** Validasi otomatis kelengkapan QC sebelum pengajuan Berita Acara Pemeriksaan Pekerjaan (BAPP), alur persetujuan, cetak PDF BAPP, serta alur penolakan dan tindak lanjut revisi BAPP.
-6. **Penagihan / Invoice Proyek:** Pembuatan draft invoice dari BAPP yang telah disetujui, pencatatan pembayaran, serta cetak dokumen PDF invoice.
-7. **Notifikasi, Eskalasi Cron & Dashboard:** Pengingat tenggat waktu otomatis via scheduled action (`ir.cron`) dan ringkasan performa proyek pada Dashboard.
+- Modul Project dan Invoicing bawaan Odoo tidak dipakai. Proyek, task, BAPP, dan invoice dibuat sebagai model custom karena Odoo Community tidak memiliki Studio.
+- Penguncian sesi otomatis 30 menit dan pemblokiran login 15 menit (QR-2) belum diimplementasikan.
+- Nilai draft invoice diambil dari nilai kontrak dibagi rata per task yang belum ditagih. Finance dapat mengubahnya sebelum invoice diterbitkan.
+- Operasi offline tidak tersedia. Pencatatan tertunda memakai penanda delay sync.
+- Administrator Internal dapat mengubah hak akses pengguna, sehingga pemisahan data keuangan bergantung pada tata kelola.
+- Butir QC yang berasal dari template terkunci di level model. Hanya Project/Service Manager yang dapat mengubah butir wajib, kriteria, dan sumber standar. Supervisor hanya mengisi hasil dan verifikasi, serta dapat menambah butir bersumber Kriteria Khusus PO.
+- Perubahan status task, BAPP, revisi BAPP, dan invoice hanya dapat dilakukan lewat tombol aksi resmi. Izin diperiksa di server pada tiap aksi, lalu status ditulis dengan hak sistem, sehingga tidak dapat diubah lewat pemanggilan API langsung.
+- Supervisor berperan sebagai pencatat persetujuan atau penolakan pelanggan karena pelanggan tidak memiliki akun Odoo. Kontrolnya bergantung pada tata kelola dan jejak chatter.
+- Verifikasi QC ulang pada butir perbaikan BAPP hanya dapat dilakukan Project/Service Manager, agar pelaksana tidak memverifikasi pekerjaannya sendiri.
+- Status proyek menjadi Penagihan atau Selesai hanya setelah seluruh task berstatus BAPP Disetujui, tidak ada draft invoice tersisa, dan (untuk Selesai) semua invoice lunas.
+- Lokasi pekerjaan diisi manual pada form proyek (`site_location`) dan tampil di BAPP.
+- Data perusahaan, nama pengguna, dan alamat email pada repository ini adalah data fiktif.
 
----
-
-## Perintah Operasional (Commands)
+## Perintah Operasional
 
 | Keperluan | Perintah |
 |---|---|
 | Jalankan container | `docker compose up -d` |
 | Lihat log Odoo | `docker compose logs -f web` |
 | Hentikan container (data tetap) | `docker compose down` |
-| Hentikan & hapus volume data | `docker compose down -v` |
-| Restart setelah ubah kode Python | `docker compose restart web` |
-| Install modul `yorkjaya_project_qc` | `docker compose run --rm web odoo -d odoo_app -i yorkjaya_project_qc --stop-after-init` |
-| Upgrade modul `yorkjaya_project_qc` | `docker compose run --rm web odoo -d odoo_app -u yorkjaya_project_qc --stop-after-init` |
-| Jalankan seluruh unit test (48 test) | `docker compose run --rm web odoo -d odoo_test -i yorkjaya_project_qc --test-enable --test-tags /yorkjaya_project_qc --stop-after-init --without-demo=all` |
-| Backup database & filestore | `./scripts/export_db.sh` (Windows CMD: `scripts\export_db.cmd`) |
-| Restore database & filestore | `./scripts/import_db.sh` (Windows CMD: `scripts\import_db.cmd`) |
-
-Catatan:
-
-- Gunakan `docker compose run --rm web odoo ...`, bukan `exec`: hanya `run` melewati entrypoint yang memasang koneksi database dari `.env`.
-- Perubahan file XML dan Python dimuat ulang otomatis (`--dev=reload,xml`); perubahan model (field baru) tetap perlu **Upgrade modul**.
-- Menjalankan test untuk kedua kalinya pada `odoo_test` yang sama: hapus `odoo_test` terlebih dahulu atau ganti `-i` dengan `-u`.
-- Backup menyimpan dump database dan filestore ke `dump/` (tidak di-commit). Restore **menimpa** database `ODOO_DB_NAME` dan harus dipulihkan ke nama database yang sama dengan saat di-export.
-
----
+| Hentikan dan hapus data | `docker compose down -v` |
+| Upgrade modul | `docker compose run --rm web odoo -d odoo_app -u yorkjaya_project_qc --stop-after-init` |
+| Jalankan unit test | `docker compose run --rm web odoo -d odoo_test -i yorkjaya_project_qc --test-enable --test-tags /yorkjaya_project_qc --stop-after-init --without-demo=all` |
+| Backup database | `./scripts/export_db.sh` (Windows: `scripts\export_db.cmd`) |
+| Restore database | `./scripts/import_db.sh` (Windows: `scripts\import_db.cmd`) |
 
 ## Struktur Direktori
 
 ```text
 .
-├── config/
-│   ├── odoo.conf                # Konfigurasi Odoo untuk development
-│   └── odoo.prod.conf.example   # Contoh konfigurasi deployment
+├── config/                      Konfigurasi Odoo
 ├── custom_addons/
-│   └── yorkjaya_project_qc/
-│       ├── __manifest__.py      # Deklarasi modul, dependensi, dan urutan pemuatan data/view
-│       ├── data/                # Sequence penomoran, cron job, seed user, & template QC awal
-│       ├── models/              # Logika bisnis: project_po, task_assignment, progress_report,
-│       │                        # qc_template, qc_result, bapp, bapp_revision, invoice,
-│       │                        # notification_cron, project_dashboard
-│       ├── report/              # Template & definisi QWeb PDF untuk BAPP dan Invoice
-│       ├── security/            # Grup keamanan, ir.rule, dan ir.model.access.csv
-│       ├── tests/               # 48 unit test terintegrasi (Project, RBAC, Progress, QC, BAPP, Invoice, Dashboard)
-│       ├── views/               # Tampilan form, tree, search, dashboard, dan navigasi menu
-│       └── wizard/              # Wizard catatan direktur & penolakan BAPP
-├── dump/                        # Hasil backup (di-ignore git)
-├── scripts/                     # Skrip backup/restore (.sh dan .cmd)
-└── .env.example                 # Contoh variabel lingkungan; salin ke .env
+│   └── yorkjaya_project_qc/     Modul utama (models, views, security, data, report, wizard, tests)
+├── scripts/                     Skrip backup dan restore
+├── dump/                        Hasil backup (di-ignore git)
+└── .env.example                 Contoh variabel lingkungan
 ```
 
----
+## Kesimpulan dan Saran
 
-## IDE dan Lint (Opsional)
+Sistem berhasil mengintegrasikan pencatatan progres, pemeriksaan QC, BAPP, dan penagihan dalam satu alur yang dapat dilacak dan dibatasi sesuai peran. Stage gate QC mencegah BAPP diajukan sebelum pekerjaan memenuhi kriteria, dan draft invoice terbentuk otomatis setelah BAPP disetujui.
 
-Salin source Odoo agar editor bisa autocomplete (folder `.odoo-src` di-ignore git):
-
-```bash
-mkdir .odoo-src
-docker compose run --rm -T --no-deps --entrypoint tar web cf - -C /usr/lib/python3/dist-packages --exclude=static --exclude=i18n --exclude=i18n_extra --exclude='l10n_*' --exclude='*.po' --exclude='*.pot' --exclude=demo --exclude=__pycache__ odoo | tar xf - -C .odoo-src
-```
-
-Tambahkan konfigurasi berikut pada `.vscode/settings.json`:
-
-```json
-{
-  "python.analysis.extraPaths": ["./.odoo-src"]
-}
-```
-
-Linting dengan Pylint:
-
-```bash
-python3.11 -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-pylint --rcfile=.pylintrc custom_addons/yorkjaya_project_qc
-```
-
----
-
-## Troubleshooting
-
-- **Port 8069 terpakai:** Ubah `ODOO_PORT` di `.env`, lalu jalankan `docker compose up -d`.
-- **Docker belum menyala:** Jalankan Docker Desktop / daemon terlebih dahulu.
-- **`variable is missing a value`:** File `.env` belum dibuat atau belum diisi.
-- **Skrip `.sh` error `Permission denied` atau `\r`:** Jalankan `chmod +x scripts/*.sh`; di Windows gunakan skrip `.cmd` dari Command Prompt atau jalankan `.sh` di WSL.
-- **Modul tidak muncul di Apps:** Aktifkan **Developer Mode** di Settings Odoo, lalu buka **Apps → Update Apps List**.
-
----
-
-## Keamanan: Development vs Deployment
-
-Konfigurasi di repository ini ditujukan untuk development lokal: kredensial diambil dari `.env`, database tidak membuka port ke host, dan `admin_passwd` sengaja tidak diset. Untuk deployment produksi, mulai dari `config/odoo.prod.conf.example` (set `admin_passwd`, `list_db = False`, `proxy_mode`, worker, batas memori) dan jangan memakai `--dev`.
+Untuk pengembangan berikutnya, disarankan menambahkan penguncian sesi dan pembatasan login, aturan penagihan berbasis termin, serta integrasi dengan modul akuntansi bawaan Odoo. Pengujian bersama pengguna lapangan juga diperlukan sebelum sistem dipakai pada proyek nyata.
