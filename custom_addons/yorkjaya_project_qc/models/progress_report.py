@@ -1,10 +1,10 @@
 """F-03 & F-04 (FR-06 & FR-04 / UC-03 & UC-04): Hak Akses Berbasis Peran & Laporan Progres Harian.
 
 Modul ini berisi:
-* Penguatan hak akses tingkat field dan operasi pada ``yorkjaya.project`` dan
+- Penguatan hak akses tingkat field dan operasi pada ``yorkjaya.project`` dan
   ``yorkjaya.task`` (isolasi nilai kontrak, batasan tulis Direktur, dan
   batasan ubah penugasan oleh Supervisor).
-* Model ``yorkjaya.progress.report`` (D-06) dan ``yorkjaya.progress.photo`` (D-07)
+- Model ``yorkjaya.progress.report`` (D-06) dan ``yorkjaya.progress.photo`` (D-07)
   untuk pencatatan progres harian lapangan beserta validasi foto bukti kerja,
   dukungan *delay sync* (OW-03 / AR-02), sinkronisasi otomatis persentase
   progres *task*, dan integrasi pengingat cron (F-05).
@@ -50,6 +50,7 @@ class YorkjayaProjectSecurity(models.Model):
         if not (
             user.has_group("yorkjaya_project_qc.group_yorkjaya_manager")
             or user.has_group("yorkjaya_project_qc.group_yorkjaya_admin")
+            or user.has_group("base.group_system")
         ):
             raise AccessError(
                 _("Hanya Project/Service Manager atau Administrator yang berwenang mengubah status proyek.")
@@ -246,6 +247,29 @@ class YorkjayaProgressReport(models.Model):
         for rec in self:
             rec.photo_count = len(rec.photo_ids)
 
+    def _is_manager_or_admin(self):
+        user = self.env.user
+        return (
+            self.env.su
+            or user.has_group("yorkjaya_project_qc.group_yorkjaya_manager")
+            or user.has_group("yorkjaya_project_qc.group_yorkjaya_admin")
+            or user.has_group("base.group_system")
+        )
+
+    def _check_task_report_permission(self, tasks):
+        """Memastikan Supervisor hanya mengelola laporan untuk task yang ditugaskan kepadanya."""
+        if self._is_manager_or_admin():
+            return
+        for task in tasks.filtered(lambda t: t.exists()):
+            if task.supervisor_id != self.env.user:
+                raise AccessError(
+                    _(
+                        "Akses ditolak: Anda hanya dapat mengelola laporan progres "
+                        "untuk task yang ditugaskan kepada Anda ('%(task)s').",
+                        task=task.name,
+                    )
+                )
+
     @api.constrains("progress_percent")
     def _check_progress_percent(self):
         for rec in self:
@@ -305,14 +329,16 @@ class YorkjayaProgressReport(models.Model):
             task_id = vals.get("task_id")
             if task_id:
                 task = self.env["yorkjaya.task"].browse(task_id)
-                if task.exists() and task.state != "working":
-                    raise ValidationError(
-                        _(
-                            "Laporan progres harian hanya dapat dicatat pada task berstatus "
-                            "'Sedang Dikerjakan' (status saat ini: %(state)s).",
-                            state=task.state,
+                if task.exists():
+                    self._check_task_report_permission(task)
+                    if task.state != "working":
+                        raise ValidationError(
+                            _(
+                                "Laporan progres harian hanya dapat dicatat pada task berstatus "
+                                "'Sedang Dikerjakan' (status saat ini: %(state)s).",
+                                state=task.state,
+                            )
                         )
-                    )
             if vals.get("code", _("New")) == _("New"):
                 vals["code"] = (
                     self.env["ir.sequence"].next_by_code("yorkjaya.progress.report")
@@ -343,10 +369,23 @@ class YorkjayaProgressReport(models.Model):
         return records
 
     def write(self, vals):
-        if not self.env.su and ({"supervisor_id", "submitted_at"} & set(vals.keys())):
-            raise AccessError(
-                _("Identitas supervisor pengisi dan waktu input laporan tidak dapat diubah.")
-            )
+        if not self.env.su:
+            if {"supervisor_id", "submitted_at"} & set(vals.keys()):
+                raise AccessError(
+                    _("Identitas supervisor pengisi dan waktu input laporan tidak dapat diubah.")
+                )
+            self._check_task_report_permission(self.mapped("task_id"))
+            if "task_id" in vals and vals["task_id"]:
+                new_task = self.env["yorkjaya.task"].browse(vals["task_id"])
+                self._check_task_report_permission(new_task)
+                if new_task.exists() and new_task.state != "working":
+                    raise ValidationError(
+                        _(
+                            "Laporan progres harian hanya dapat dipindahkan ke task berstatus "
+                            "'Sedang Dikerjakan' (status saat ini: %(state)s).",
+                            state=new_task.state,
+                        )
+                    )
         old_tasks = self.mapped("task_id")
         res = super().write(vals)
         if {"progress_percent", "report_date", "task_id"} & set(vals.keys()):
@@ -354,6 +393,7 @@ class YorkjayaProgressReport(models.Model):
         return res
 
     def unlink(self):
+        self._check_task_report_permission(self.mapped("task_id"))
         tasks = self.mapped("task_id")
         res = super().unlink()
         self._sync_task_progress(tasks)
@@ -407,6 +447,34 @@ class YorkjayaProgressPhoto(models.Model):
         default=fields.Datetime.now,
         readonly=True,
     )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        report_model = self.env["yorkjaya.progress.report"]
+        prepared = []
+        for raw_vals in vals_list:
+            vals = dict(raw_vals)
+            if vals.get("report_id"):
+                report = report_model.browse(vals["report_id"])
+                if report.exists():
+                    report_model._check_task_report_permission(report.task_id)
+            if not self.env.su:
+                vals["uploaded_at"] = fields.Datetime.now()
+            prepared.append(vals)
+        return super().create(prepared)
+
+    def write(self, vals):
+        if not self.env.su:
+            if "uploaded_at" in vals:
+                raise AccessError(_("Waktu unggah foto bukti kerja tidak dapat diubah."))
+            report_model = self.env["yorkjaya.progress.report"]
+            report_model._check_task_report_permission(self.mapped("report_id.task_id"))
+        return super().write(vals)
+
+    def unlink(self):
+        report_model = self.env["yorkjaya.progress.report"]
+        report_model._check_task_report_permission(self.mapped("report_id.task_id"))
+        return super().unlink()
 
     @api.constrains("image")
     def _check_image_size(self):

@@ -1,4 +1,4 @@
-"""Unit test F-03 (FR-06 / UC-03) dan F-04 (FR-04 / UC-04) — PIC: Orang 2."""
+"""Unit test F-03 (FR-06 / UC-03) dan F-04 (FR-04 / UC-04), PIC: Orang 2."""
 
 import base64
 from datetime import timedelta
@@ -7,7 +7,6 @@ from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
 
-# 1x1 transparent PNG untuk simulasi foto bukti kerja yang valid
 DUMMY_PNG_B64 = base64.b64encode(
     b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
     b"\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\nIDATx\x9cc\x00\x01"
@@ -25,7 +24,6 @@ class TestSecurityAndProgress(TransactionCase):
         cls.ProgressReport = cls.env["yorkjaya.progress.report"]
         cls.today = cls.Task._ymb_today()
 
-        # Ambil seeded users untuk menguji data awal (seed_users_data.xml)
         cls.user_admin = cls.env.ref("yorkjaya_project_qc.user_yorkjaya_admin")
         cls.user_director = cls.env.ref("yorkjaya_project_qc.user_yorkjaya_director")
         cls.user_manager = cls.env.ref("yorkjaya_project_qc.user_yorkjaya_project_manager")
@@ -34,7 +32,6 @@ class TestSecurityAndProgress(TransactionCase):
         cls.user_finance = cls.env.ref("yorkjaya_project_qc.user_yorkjaya_finance")
         cls.tech_1 = cls.env.ref("yorkjaya_project_qc.employee_yorkjaya_tech_1")
 
-        # Dua proyek dan dua task untuk dua supervisor berbeda (uji isolasi data)
         cls.project_a = cls.Project.with_user(cls.user_manager).create(
             {
                 "name": "Instalasi Chiller Mall Kelapa Gading",
@@ -89,34 +86,27 @@ class TestSecurityAndProgress(TransactionCase):
             },
         )
 
-    # ==================================================================
-    # F-03 / FR-06 / UC-03: Seed Users & RBAC Hak Akses Antar-Role
-    # ==================================================================
     def test_01_seed_users_and_technicians_exist(self):
         """Pastikan akun seed tiap role dan data teknisi non-akun termuat."""
-        self.assertEqual(self.user_admin.login, "admin.ymb@yorkjaya.com")
-        self.assertEqual(self.user_director.login, "direktur@yorkjaya.com")
-        self.assertEqual(self.user_manager.login, "pm@yorkjaya.com")
-        self.assertEqual(self.user_supervisor_a.login, "psup@yorkjaya.com")
-        self.assertEqual(self.user_supervisor_b.login, "fsup@yorkjaya.com")
-        self.assertEqual(self.user_finance.login, "finance@yorkjaya.com")
-        # Teknisi tidak memiliki akun login Odoo (OW-02 / Batasan MS 2)
+        self.assertEqual(self.user_admin.login, "admin@ymb.example.com")
+        self.assertEqual(self.user_director.login, "direktur@ymb.example.com")
+        self.assertEqual(self.user_manager.login, "pm@ymb.example.com")
+        self.assertEqual(self.user_supervisor_a.login, "psup@ymb.example.com")
+        self.assertEqual(self.user_supervisor_b.login, "fsup@ymb.example.com")
+        self.assertEqual(self.user_finance.login, "finance@ymb.example.com")
         self.assertFalse(self.tech_1.user_id)
 
     def test_02_supervisor_isolated_to_assigned_tasks_and_blocked_from_sensitive_data(self):
         """FR-06 / QR-2: Supervisor hanya melihat proyek/task miliknya dan diblokir dari nilai kontrak."""
-        # Supervisor A dapat membaca proyek & task miliknya
         self.assertEqual(self.project_a.with_user(self.user_supervisor_a).name, self.project_a.name)
         self.assertEqual(self.task_a.with_user(self.user_supervisor_a).name, self.task_a.name)
         self.assertEqual(self.task_a.with_user(self.user_supervisor_a).technician_ids, self.tech_1)
 
-        # Supervisor A diblokir membaca proyek & task milik Supervisor B (record rule)
         with self.assertRaises(AccessError):
             self.project_b.with_user(self.user_supervisor_a).read(["name"])
         with self.assertRaises(AccessError):
             self.task_b.with_user(self.user_supervisor_a).read(["name"])
 
-        # Supervisor tidak dapat membaca/mengubah nominal nilai kontrak (QR-2 & II.1.6)
         self.assertNotIn(
             "contract_value",
             self.Project.with_user(self.user_supervisor_a).fields_get(),
@@ -124,7 +114,6 @@ class TestSecurityAndProgress(TransactionCase):
         with self.assertRaises(AccessError):
             self.project_a.with_user(self.user_supervisor_a).read(["contract_value"])
 
-        # Supervisor tidak dapat membuat/mengubah/menghapus proyek
         with self.assertRaises(AccessError):
             self.Project.with_user(self.user_supervisor_a).create(
                 {
@@ -140,7 +129,6 @@ class TestSecurityAndProgress(TransactionCase):
         with self.assertRaises(AccessError):
             self.project_a.with_user(self.user_supervisor_a).action_start_project()
 
-        # Supervisor tidak dapat membuat/menghapus task atau mengubah data penugasan (UC-02)
         with self.assertRaises(AccessError):
             self.Task.with_user(self.user_supervisor_a).create(
                 {
@@ -157,7 +145,6 @@ class TestSecurityAndProgress(TransactionCase):
                 {"deadline_date": self.today + timedelta(days=30)}
             )
 
-        # Menu Dashboard dan Pengaturan Pengguna tersembunyi untuk Supervisor
         visible_menus = self.env["ir.ui.menu"].with_user(self.user_supervisor_a)._visible_menu_ids()
         self.assertNotIn(self.env.ref("yorkjaya_project_qc.menu_yorkjaya_dashboard").id, visible_menus)
         self.assertNotIn(self.env.ref("yorkjaya_project_qc.menu_yorkjaya_users").id, visible_menus)
@@ -168,7 +155,6 @@ class TestSecurityAndProgress(TransactionCase):
         self.assertEqual(proj_data[0]["contract_value"], 450000000.0)
         self.assertEqual(self.project_b.with_user(self.user_finance).name, self.project_b.name)
 
-        # Diblokir mengubah proyek, task, atau membuat laporan progres
         with self.assertRaises(AccessError):
             self.project_a.with_user(self.user_finance).write({"name": "Ubah oleh Finance"})
         with self.assertRaises(AccessError):
@@ -184,7 +170,6 @@ class TestSecurityAndProgress(TransactionCase):
                     "photo_ids": [self._photo_vals()],
                 }
             )
-        # Menu Dashboard & Pengaturan Pengguna tersembunyi untuk Finance
         visible_menus = self.env["ir.ui.menu"].with_user(self.user_finance)._visible_menu_ids()
         self.assertNotIn(self.env.ref("yorkjaya_project_qc.menu_yorkjaya_dashboard").id, visible_menus)
         self.assertNotIn(self.env.ref("yorkjaya_project_qc.menu_yorkjaya_users").id, visible_menus)
@@ -205,10 +190,9 @@ class TestSecurityAndProgress(TransactionCase):
                     "photo_ids": [self._photo_vals()],
                 }
             )
-        # Manager tidak dapat mengelola akun pengguna (hanya Admin Internal)
         with self.assertRaises(AccessError):
             self.env["res.users"].with_user(self.user_manager).create(
-                {"name": "User Ilegal", "login": "ilegal_pm@yorkjaya.com"}
+                {"name": "User Ilegal", "login": "ilegal_pm@ymb.example.com"}
             )
 
     def test_05_director_read_only_operational_and_blocked_from_contract_value(self):
@@ -217,14 +201,18 @@ class TestSecurityAndProgress(TransactionCase):
         self.assertIn(self.env.ref("yorkjaya_project_qc.menu_yorkjaya_dashboard").id, visible_menus)
         self.assertNotIn(self.env.ref("yorkjaya_project_qc.menu_yorkjaya_users").id, visible_menus)
 
-        # Direktur dapat membaca seluruh proyek & task
-        self.assertEqual(len(self.Project.with_user(self.user_director).search([("id", "in", [self.project_a.id, self.project_b.id])])), 2)
+        self.assertEqual(
+            len(
+                self.Project.with_user(self.user_director).search(
+                    [("id", "in", [self.project_a.id, self.project_b.id])]
+                )
+            ),
+            2,
+        )
 
-        # Direktur tidak dapat melihat contract_value
         with self.assertRaises(AccessError):
             self.project_a.with_user(self.user_director).read(["contract_value"])
 
-        # Direktur tidak dapat mengubah data operasional proyek, task, atau membuat proyek baru
         with self.assertRaises(AccessError):
             self.project_a.with_user(self.user_director).write({"name": "Diubah Direktur"})
         with self.assertRaises(AccessError):
@@ -232,7 +220,6 @@ class TestSecurityAndProgress(TransactionCase):
         with self.assertRaises(AccessError):
             self.task_a.with_user(self.user_director).write({"progress_percent": 90.0})
 
-        # Namun Direktur tetap dapat memberi arahan melalui wizard resmi
         wizard = (
             self.env["yorkjaya.director.note.wizard"]
             .with_user(self.user_director)
@@ -247,7 +234,6 @@ class TestSecurityAndProgress(TransactionCase):
         visible_menus = self.env["ir.ui.menu"].with_user(self.user_admin)._visible_menu_ids()
         self.assertIn(self.env.ref("yorkjaya_project_qc.menu_yorkjaya_users").id, visible_menus)
 
-        # Admin Internal dapat membuat akun baru dan menetapkan grup jabatan (UC-03)
         new_user = (
             self.env["res.users"]
             .with_user(self.user_admin)
@@ -255,7 +241,7 @@ class TestSecurityAndProgress(TransactionCase):
             .create(
                 {
                     "name": "Supervisor Baru Uji",
-                    "login": "sup.baru.uji@yorkjaya.com",
+                    "login": "sup.baru.uji@ymb.example.com",
                     "groups_id": [
                         (
                             6,
@@ -271,19 +257,14 @@ class TestSecurityAndProgress(TransactionCase):
         )
         self.assertTrue(new_user.has_group("yorkjaya_project_qc.group_yorkjaya_supervisor"))
 
-        # Admin Internal tidak otomatis dapat membaca nilai kontrak (A-05)
         with self.assertRaises(AccessError):
             self.project_a.with_user(self.user_admin).read(["contract_value"])
 
-        # Admin Internal tidak dapat menggunakan wizard arahan Direktur
         with self.assertRaises(AccessError):
             self.env["yorkjaya.director.note.wizard"].with_user(self.user_admin).create(
                 {"project_id": self.project_a.id, "note": "Bukan Direktur"}
             )
 
-    # ==================================================================
-    # F-04 / FR-04 / UC-04: Pencatatan Progres Harian & Foto Bukti Kerja
-    # ==================================================================
     def test_07_supervisor_records_daily_progress_with_photos_and_syncs_task(self):
         """FR-04 Normal: Supervisor mengisi progres harian + foto, progres task & dashboard terbarui."""
         self.task_a.with_user(self.user_supervisor_a).action_start_work()
@@ -310,18 +291,15 @@ class TestSecurityAndProgress(TransactionCase):
         self.assertEqual(report.photo_count, 2)
         self.assertEqual(report.project_id, self.project_a)
 
-        # Persentase & tanggal laporan terakhir pada task otomatis terbarui
         self.assertAlmostEqual(self.task_a.progress_percent, 45.0)
         self.assertEqual(self.task_a.last_progress_date, self.today)
         self.assertEqual(self.task_a.progress_report_count, 1)
         self.assertAlmostEqual(self.project_a.dashboard_progress, 45.0)
 
-        # Chatter task mencatat riwayat laporan progres
         self.assertTrue(
             any(report.code in str(msg.body) for msg in self.task_a.message_ids)
         )
 
-        # Integrasi F-05: cron pengingat harian tidak mengirim pengingat jika hari ini sudah melapor
         self.Task._cron_daily_progress_reminder()
         reminder_activities = self.task_a.activity_ids.filtered(
             lambda a: a.summary == "Pengingat: laporan progres harian belum diisi"
@@ -332,7 +310,6 @@ class TestSecurityAndProgress(TransactionCase):
         """FR-04 / OW-03: Laporan delay sync kemarin tetap tersimpan tanpa menimpa progres hari ini."""
         self.task_a.with_user(self.user_supervisor_a).action_start_work()
 
-        # Laporan hari ini (60%)
         self.ProgressReport.with_user(self.user_supervisor_a).create(
             {
                 "name": "Progres Hari Ini",
@@ -344,7 +321,6 @@ class TestSecurityAndProgress(TransactionCase):
                 "photo_ids": [self._photo_vals("Manifold terpasang", stage="during")],
             }
         )
-        # Input susulan (delay sync) untuk kemarin (35%)
         delayed = self.ProgressReport.with_user(self.user_supervisor_a).create(
             {
                 "name": "Progres Kemarin (Delay Sync Basement)",
@@ -359,14 +335,12 @@ class TestSecurityAndProgress(TransactionCase):
             }
         )
         self.assertTrue(delayed.is_delayed_sync)
-        # Progres task tetap mengacu ke laporan terbaru (hari ini = 60%)
         self.assertAlmostEqual(self.task_a.progress_percent, 60.0)
         self.assertEqual(self.task_a.last_progress_date, self.today)
         self.assertEqual(self.task_a.progress_report_count, 2)
 
     def test_09_progress_report_rejects_missing_photo_or_invalid_inputs(self):
         """FR-04 Negatif (II.1.4): Tolak jika tanpa foto, persentase kosong/invalid, task belum working, atau foto > 5MB."""
-        # Task belum berstatus working -> ditolak
         with self.assertRaises(ValidationError):
             self.ProgressReport.with_user(self.user_supervisor_a).create(
                 {
@@ -380,7 +354,6 @@ class TestSecurityAndProgress(TransactionCase):
 
         self.task_a.with_user(self.user_supervisor_a).action_start_work()
 
-        # Tanpa foto bukti kerja -> ditolak dengan pesan wajib foto (II.1.4 #1-3)
         with self.assertRaisesRegex(ValidationError, "Foto bukti kerja wajib diunggah minimal 1"):
             self.ProgressReport.with_user(self.user_supervisor_a).create(
                 {
@@ -392,7 +365,6 @@ class TestSecurityAndProgress(TransactionCase):
                 }
             )
 
-        # Persentase kosong / 0 / > 100 -> ditolak (II.1.4 #4)
         with self.assertRaises(ValidationError):
             self.ProgressReport.with_user(self.user_supervisor_a).create(
                 {
@@ -423,7 +395,6 @@ class TestSecurityAndProgress(TransactionCase):
                 }
             )
 
-        # Jumlah teknisi negatif & tanggal masa depan -> ditolak
         with self.assertRaises(ValidationError):
             self.ProgressReport.with_user(self.user_supervisor_a).create(
                 {
@@ -447,7 +418,6 @@ class TestSecurityAndProgress(TransactionCase):
                 }
             )
 
-        # Ukuran foto > 5 MB -> ditolak (QR-4)
         oversized_b64 = base64.b64encode(b"x" * (5 * 1024 * 1024 + 10))
         with self.assertRaises(ValidationError):
             self.ProgressReport.with_user(self.user_supervisor_a).create(
@@ -464,7 +434,6 @@ class TestSecurityAndProgress(TransactionCase):
         """FR-06 + FR-04: Supervisor A tidak boleh membuat atau membaca laporan progres pada task milik Supervisor B."""
         self.task_b.with_user(self.user_supervisor_b).action_start_work()
 
-        # Supervisor A mencoba input progres pada task Supervisor B -> AccessError
         with self.assertRaises(AccessError):
             self.ProgressReport.with_user(self.user_supervisor_a).create(
                 {
@@ -476,7 +445,6 @@ class TestSecurityAndProgress(TransactionCase):
                 }
             )
 
-        # Supervisor B membuat laporan valid; Supervisor A tidak boleh membacanya
         report_b = self.ProgressReport.with_user(self.user_supervisor_b).create(
             {
                 "name": "Progres Valid Supervisor B",
@@ -488,6 +456,5 @@ class TestSecurityAndProgress(TransactionCase):
         )
         with self.assertRaises(AccessError):
             report_b.with_user(self.user_supervisor_a).read(["name"])
-        # Supervisor B sendiri tidak dapat menghapus laporan progresnya (audit trail)
         with self.assertRaises(AccessError):
             report_b.with_user(self.user_supervisor_b).unlink()
