@@ -2,9 +2,9 @@
 
 Dijalankan oleh dua ``ir.cron`` (lihat ``data/ir_cron_data.xml``):
 
-* ``_cron_check_overdue_tasks``: menandai task yang melewati tenggat dan
+- ``_cron_check_overdue_tasks``: menandai task yang melewati tenggat dan
   mengirim activity ke Project Manager penanggung jawab.
-* ``_cron_daily_progress_reminder``: mengingatkan Supervisor yang belum
+- ``_cron_daily_progress_reminder``: mengingatkan Supervisor yang belum
   memperbarui progres harian untuk task berstatus "Sedang Dikerjakan".
 """
 
@@ -12,22 +12,19 @@ from markupsafe import Markup
 
 from odoo import _, api, fields, models
 
-# Status proyek yang berarti BAPP sudah disetujui pelanggan (task dianggap selesai).
 FINISHED_PROJECT_STATES = ("invoiced", "done")
-# Hanya task yang sedang dikerjakan yang diingatkan (task "Ditugaskan"/Persiapan tidak).
 REMINDER_TASK_STATES = ("working",)
 DEFAULT_TZ = "Asia/Jakarta"
 
 
 class YorkjayaTaskNotification(models.Model):
-    _name = "yorkjaya.task"
-    _inherit = ["yorkjaya.task", "mail.activity.mixin"]
+    _inherit = "yorkjaya.task"
 
     is_overdue = fields.Boolean(
         string="Terlambat",
         compute="_compute_is_overdue",
         store=True,
-        help="Tenggat tahap sudah lewat, tetapi BAPP proyek belum disetujui.",
+        help="Tenggat tahap sudah lewat, tetapi BAPP task belum disetujui.",
     )
     overdue_notified = fields.Boolean(
         string="Notifikasi Keterlambatan Terkirim",
@@ -42,24 +39,23 @@ class YorkjayaTaskNotification(models.Model):
         help="Tanggal terakhir progres harian task diperbarui.",
     )
 
-    # ------------------------------------------------------------------
-    # Helper
-    # ------------------------------------------------------------------
     def _ymb_today(self):
         """Tanggal hari ini menurut zona waktu pengguna (default WIB)."""
         tz = self.env.context.get("tz") or self.env.user.tz or DEFAULT_TZ
         return fields.Date.context_today(self.with_context(tz=tz))
 
     def _ymb_is_finished(self):
-        """Task selesai bila BAPP proyeknya sudah disetujui."""
+        """Task selesai bila BAPP-nya sudah disetujui atau proyeknya sudah ditagih."""
         self.ensure_one()
-        return self.project_id.state in FINISHED_PROJECT_STATES
+        return self.state == "bapp_approved" or self.project_id.state in FINISHED_PROJECT_STATES
 
-    @api.depends("deadline_date", "project_id.state")
+    @api.depends("deadline_date", "state", "project_id.state")
     def _compute_is_overdue(self):
         today = self._ymb_today()
         for task in self:
-            task.is_overdue = bool(task.deadline_date and task.deadline_date < today and not task._ymb_is_finished())
+            task.is_overdue = bool(
+                task.deadline_date and task.deadline_date < today and not task._ymb_is_finished()
+            )
 
     def write(self, vals):
         if "progress_percent" in vals and "last_progress_date" not in vals:
@@ -77,24 +73,18 @@ class YorkjayaTaskNotification(models.Model):
         return tasks
 
     def _ymb_tasks_reported_today(self):
-        """Subset task yang sudah memiliki laporan progres hari ini.
-
-        Titik integrasi F-04 (Orang 2): saat model laporan progres harian sudah ada,
-        cukup isi ``last_progress_date`` ketika laporan dibuat, atau override method ini.
-        """
+        """Subset task yang sudah memiliki laporan progres hari ini."""
         today = self._ymb_today()
         return self.filtered(lambda t: t.last_progress_date == today)
 
-    # ------------------------------------------------------------------
-    # Cron
-    # ------------------------------------------------------------------
     @api.model
     def _cron_check_overdue_tasks(self):
         """UC-05 langkah 1-3 & 6: tandai task terlambat lalu beri tahu Project Manager."""
         tasks = self._ymb_refresh_overdue()
 
-        # Tenggat diperpanjang / BAPP disetujui: buka kembali penanda notifikasi.
-        tasks.filtered(lambda t: not t.is_overdue and t.overdue_notified).write({"overdue_notified": False})
+        tasks.filtered(lambda t: not t.is_overdue and t.overdue_notified).write(
+            {"overdue_notified": False}
+        )
 
         to_notify = tasks.filtered(lambda t: t.is_overdue and not t.overdue_notified)
         today = self._ymb_today()

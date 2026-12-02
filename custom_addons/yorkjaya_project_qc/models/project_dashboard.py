@@ -57,9 +57,6 @@ class YorkjayaProjectDashboard(models.Model):
         string="Ada Arahan Direktur", compute="_compute_has_director_note", store=True
     )
 
-    # ------------------------------------------------------------------
-    # Compute
-    # ------------------------------------------------------------------
     @api.depends("task_ids.progress_percent", "task_ids.state", "task_ids.is_overdue")
     def _compute_task_summary(self):
         for project in self:
@@ -74,6 +71,7 @@ class YorkjayaProjectDashboard(models.Model):
 
     @api.depends(
         "state",
+        "task_ids.bapp_status",
         "bapp_ids.acceptance_status",
         "bapp_ids.revision_count",
         "invoice_ids.state",
@@ -117,15 +115,27 @@ class YorkjayaProjectDashboard(models.Model):
         for project in self:
             project.has_director_note = bool(project.director_notes)
 
-    # ------------------------------------------------------------------
-    # Integrasi BAPP, Revisi BAPP, & Invoice (Orang 4 & Orang 5)
-    # ------------------------------------------------------------------
     def _ymb_get_bapp_status(self):
         self.ensure_one()
+        tasks = self.task_ids
+        if tasks and "bapp_status" in tasks._fields:
+            task_statuses = set(tasks.mapped("bapp_status")) - {"none", "draft"}
+            if "rejected" in task_statuses:
+                return "rejected"
+            if "submitted" in task_statuses:
+                return "submitted"
+            if task_statuses == {"approved"}:
+                return "approved"
+
         bapps = self.bapp_ids.filtered(lambda b: b.acceptance_status != "draft")
         if bapps:
-            latest = bapps.sorted(key=lambda b: (b.revision_count, b.id), reverse=True)[0]
-            return latest.acceptance_status
+            statuses = set(bapps.mapped("acceptance_status"))
+            if "rejected" in statuses:
+                return "rejected"
+            if "submitted" in statuses:
+                return "submitted"
+            if statuses == {"approved"}:
+                return "approved"
         if self.state == "bapp_submitted":
             return "submitted"
         if self.state in FINISHED_PROJECT_STATES:
@@ -133,10 +143,14 @@ class YorkjayaProjectDashboard(models.Model):
         return "none"
 
     def _ymb_get_invoice_counts(self):
+        """Hanya menghitung jumlah invoice per status (tanpa nominal).
+
+        ``sudo()`` dipasang sebelum mengakses ``invoice_ids`` agar peran yang tidak
+        punya ACL invoice (Supervisor, Direktur) tetap bisa memicu hitung ulang
+        dashboard tanpa membaca data invoice dengan hak miliknya.
+        """
         self.ensure_one()
-        invoices = self.invoice_ids.sudo()
-        if not invoices and self.state == "done":
-            return {"draft": 0, "posted": 0, "paid": 1}
+        invoices = self.sudo().invoice_ids
         return {
             "draft": len(invoices.filtered(lambda inv: inv.state == "draft")),
             "posted": len(invoices.filtered(lambda inv: inv.state == "posted")),

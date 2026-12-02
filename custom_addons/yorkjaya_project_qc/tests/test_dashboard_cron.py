@@ -1,4 +1,5 @@
 from datetime import timedelta
+
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
@@ -7,7 +8,7 @@ OVERDUE_SUMMARY = "Task melewati tanggal target"
 REMINDER_SUMMARY = "Pengingat: laporan progres harian belum diisi"
 
 
-@tagged("post_install", "-at_install")
+@tagged("post_install", "-at_install", "yorkjaya_project_qc")
 class TestDashboardCron(TransactionCase):
     @classmethod
     def setUpClass(cls):
@@ -70,9 +71,6 @@ class TestDashboardCron(TransactionCase):
     def _activities(record, summary, user):
         return record.activity_ids.filtered(lambda a: a.summary == summary and a.user_id == user)
 
-    # ------------------------------------------------------------------
-    # F-05: notifikasi keterlambatan
-    # ------------------------------------------------------------------
     def test_overdue_task_is_flagged_and_notified_once(self):
         task = self._create_task(deadline_offset=-1)
         self.assertTrue(task.is_overdue)
@@ -105,9 +103,6 @@ class TestDashboardCron(TransactionCase):
         self.Task._cron_check_overdue_tasks()
         self.assertFalse(task.overdue_notified)
 
-    # ------------------------------------------------------------------
-    # F-05: pengingat progres harian
-    # ------------------------------------------------------------------
     def test_progress_reminder_for_working_task_without_report(self):
         task = self._create_task(deadline_offset=5)
         task.action_start_work()
@@ -126,9 +121,6 @@ class TestDashboardCron(TransactionCase):
         self.assertFalse(self._activities(reported, REMINDER_SUMMARY, self.supervisor))
         self.assertFalse(self._activities(not_started, REMINDER_SUMMARY, self.supervisor))
 
-    # ------------------------------------------------------------------
-    # F-12: dashboard
-    # ------------------------------------------------------------------
     def test_dashboard_summary_and_status_labels(self):
         self._create_task(deadline_offset=5).write({"progress_percent": 40.0})
         self._create_task(deadline_offset=5).write({"progress_percent": 80.0})
@@ -140,7 +132,7 @@ class TestDashboardCron(TransactionCase):
         self.assertEqual(self.project.dashboard_status, "waiting_bapp")
         self.project.write({"state": "done"})
         self.assertEqual(self.project.dashboard_status, "done")
-        self.assertEqual(self.project.invoice_paid_count, 1)
+        self.assertEqual(self.project.invoice_paid_count, 0)
 
     def test_dashboard_marks_late_project(self):
         project = self._create_project("PO-UJI-003")
@@ -156,9 +148,6 @@ class TestDashboardCron(TransactionCase):
         self.assertNotIn(menu.id, Menu.with_user(self.supervisor)._visible_menu_ids())
         self.assertIn(menu.id, Menu.with_user(self.manager)._visible_menu_ids())
 
-    # ------------------------------------------------------------------
-    # F-12: arahan Direktur
-    # ------------------------------------------------------------------
     def _director_wizard(self, note):
         return (
             self.env["yorkjaya.director.note.wizard"]
