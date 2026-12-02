@@ -3,19 +3,26 @@
 Satu record ``yorkjaya.qc.result`` = satu butir pemeriksaan pada satu task.
 Nama field (``item_name``, ``acceptance_criteria``, ``is_mandatory``,
 ``result_status``, ``is_verified``, ``source_type``, ``inspection_notes``,
-``qc_photo_file``) dipakai langsung oleh Stage Gate & BAPP (Orang 4, ``bapp.py``)
-dan revisi BAPP (Orang 5), jadi jangan diganti namanya.
+``qc_photo_file``) dipakai langsung oleh Stage Gate & BAPP (``bapp.py``)
+dan revisi BAPP (``bapp_revision.py``), jadi jangan diganti namanya.
 """
-
 from markupsafe import Markup
 
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
-# Task hanya boleh diisi hasil QC saat berada di tahap Pemeriksaan QC (UC-07 entry condition).
 QC_FILL_STATES = ("qc_ready",)
-# Template QC masih boleh diterapkan / ditambah butirnya sebelum BAPP diajukan.
 QC_APPLY_STATES = ("assigned", "working", "qc_ready")
+QC_FROZEN_STATES = ("approved", "bapp_submitted", "bapp_approved")
+QC_LOCKED_FIELDS = {
+    "item_name",
+    "acceptance_criteria",
+    "is_mandatory",
+    "source_type",
+    "template_line_id",
+    "task_id",
+}
+QC_TEMPLATE_EDITOR_GROUP = "yorkjaya_project_qc.group_yorkjaya_manager"
 
 
 class YorkjayaQcResult(models.Model):
@@ -30,6 +37,7 @@ class YorkjayaQcResult(models.Model):
         ondelete="cascade",
         index=True,
     )
+    task_state = fields.Selection(related="task_id.state", string="Status Task")
     project_id = fields.Many2one(related="task_id.project_id", store=True, string="Proyek")
     supervisor_id = fields.Many2one(related="task_id.supervisor_id", store=True, string="Supervisor")
     template_line_id = fields.Many2one(
@@ -79,13 +87,45 @@ class YorkjayaQcResult(models.Model):
                     )
                 )
 
-    # ------------------------------------------------------------------
-    # Guard & jejak verifikasi
-    # ------------------------------------------------------------------
     @staticmethod
     def _is_filling(vals):
         """True jika vals mengisi hasil QC (bukan sekadar reset verifikasi)."""
         return vals.get("result_status") in ("pass", "fail") or bool(vals.get("is_verified"))
+
+    def _is_template_editor(self):
+        """True jika user adalah superuser, Project/Service Manager, atau System Admin."""
+        return (
+            self.env.su
+            or self.env.user.has_group(QC_TEMPLATE_EDITOR_GROUP)
+            or self.env.user.has_group("base.group_system")
+        )
+
+    def _check_qc_operator_permission(self, tasks):
+        """Memastikan Supervisor hanya mengelola checklist QC pada task yang ditugaskan kepadanya."""
+        if self._is_template_editor():
+            return
+        for task in tasks.filtered(lambda t: t.exists()):
+            if task.supervisor_id != self.env.user:
+                raise AccessError(
+                    _(
+                        "Akses ditolak: Anda hanya dapat mengelola hasil QC untuk task "
+                        "yang ditugaskan kepada Anda ('%(task)s').",
+                        task=task.display_name,
+                    )
+                )
+
+    def _check_not_frozen(self):
+        """Mencegah perubahan atau penghapusan hasil QC setelah task lulus QC / diajukan BAPP."""
+        if self.env.su:
+            return
+        for rec in self:
+            if rec.task_id.state in QC_FROZEN_STATES:
+                raise UserError(
+                    _(
+                        "Hasil QC pada task '%(task)s' sudah terkunci karena task telah Lulus QC / diajukan BAPP.",
+                        task=rec.task_id.display_name,
+                    )
+                )
 
     def _check_task_fillable(self):
         for rec in self:
@@ -98,6 +138,19 @@ class YorkjayaQcResult(models.Model):
                     )
                 )
 
+    def _check_template_items_locked(self, vals):
+        """Butir dari template & status wajib hanya boleh diubah oleh Manager (atau superuser)."""
+        if self._is_template_editor():
+            return
+        if (QC_LOCKED_FIELDS & set(vals)) and self.filtered("template_line_id"):
+            raise AccessError(
+                _("Butir dari template hanya dapat diubah oleh Project/Service Manager.")
+            )
+        if "is_mandatory" in vals:
+            raise AccessError(
+                _("Status wajib/opsional butir QC hanya dapat diatur oleh Project/Service Manager.")
+            )
+
     def _verification_vals(self, is_verified):
         if is_verified:
             return {"verified_by_id": self.env.user.id, "verified_at": fields.Datetime.now()}
@@ -105,32 +158,80 @@ class YorkjayaQcResult(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        is_editor = self._is_template_editor()
         for vals in vals_list:
+            if not is_editor and (
+                vals.get("template_line_id")
+                or vals.get("source_type", "internal") != "po_special"
+            ):
+                raise AccessError(
+                    _(
+                        "Supervisor hanya dapat menambahkan butir pemeriksaan bersumber 'Kriteria Khusus PO'. "
+                        "Butir standar internal hanya dapat ditambahkan oleh Project/Service Manager."
+                    )
+                )
+            if vals.get("task_id"):
+                task = self.env["yorkjaya.task"].browse(vals["task_id"])
+                self._check_qc_operator_permission(task)
             if "is_verified" in vals:
                 vals.update(self._verification_vals(vals["is_verified"]))
+
         records = super().create(vals_list)
+        records._check_not_frozen()
+
         for rec, vals in zip(records, vals_list):
+            if not self.env.su:
+                allowed_states = QC_APPLY_STATES if is_editor else QC_FILL_STATES
+                if rec.task_id.state not in allowed_states:
+                    if not is_editor:
+                        raise UserError(
+                            _(
+                                "Butir pemeriksaan QC tambahan hanya dapat ditambahkan oleh Supervisor saat task '%(task)s' berstatus Siap QC.",
+                                task=rec.task_id.display_name,
+                            )
+                        )
+                    raise UserError(
+                        _(
+                            "Butir QC baru tidak dapat ditambahkan saat task '%(task)s' berstatus %(state)s.",
+                            task=rec.task_id.display_name,
+                            state=rec.task_id.state,
+                        )
+                    )
             if self._is_filling(vals):
                 rec._check_task_fillable()
         return records
 
     def write(self, vals):
+        self._check_qc_operator_permission(self.mapped("task_id"))
+        self._check_not_frozen()
+        self._check_template_items_locked(vals)
         if self._is_filling(vals):
             self._check_task_fillable()
         if "is_verified" in vals:
             vals = dict(vals, **self._verification_vals(vals["is_verified"]))
         return super().write(vals)
 
+    @api.ondelete(at_uninstall=False)
+    def _unlink_guard(self):
+        self._check_qc_operator_permission(self.mapped("task_id"))
+        self._check_not_frozen()
+        if not self._is_template_editor():
+            if self.filtered(lambda r: r.template_line_id or r.source_type != "po_special"):
+                raise AccessError(
+                    _(
+                        "Butir QC dari template standar hanya dapat dihapus oleh Project/Service Manager. "
+                        "Supervisor hanya dapat menghapus butir 'Kriteria Khusus PO' yang ia tambahkan."
+                    )
+                )
+
     def action_mark_verified(self):
         """markVerified (MS 4 Tabel 1.38)."""
+        self._check_qc_operator_permission(self.mapped("task_id"))
         self.write({"is_verified": True})
 
 
 class YorkjayaTaskQc(models.Model):
-    _name = "yorkjaya.task"
-    # mail.activity.mixin juga ditambahkan Orang 6; dideklarasikan ulang agar activity
-    # "Perbaikan hasil QC" tetap berjalan walau urutan import berubah.
-    _inherit = ["yorkjaya.task", "mail.activity.mixin"]
+    _inherit = "yorkjaya.task"
 
     project_work_type = fields.Selection(related="project_id.work_type", string="Jenis Pekerjaan")
     qc_template_id = fields.Many2one(
@@ -189,9 +290,6 @@ class YorkjayaTaskQc(models.Model):
             else:
                 task.qc_status = "in_progress"
 
-    # ------------------------------------------------------------------
-    # Penerapan template (FR-10 / UC-01 langkah 7)
-    # ------------------------------------------------------------------
     @api.onchange("project_id")
     def _onchange_project_qc_template(self):
         """Pilih template default sesuai jenis pekerjaan saat proyek dipilih di formulir."""
@@ -223,13 +321,11 @@ class YorkjayaTaskQc(models.Model):
             if task.qc_template_id:
                 vals_list += task._prepare_qc_result_vals(task.qc_template_id)
         if vals_list:
-            self.env["yorkjaya.qc.result"].create(vals_list)
+            self.env["yorkjaya.qc.result"].sudo().create(vals_list)
 
     @api.model_create_multi
     def create(self, vals_list):
         tasks = super().create(vals_list)
-        # Hanya task yang template-nya dipilih (otomatis via formulir / eksplisit) yang diberi checklist,
-        # sehingga task buatan kode/test lain tidak mendapat butir "Belum Diperiksa" tanpa diminta.
         tasks.filtered("qc_template_id")._apply_qc_template()
         return tasks
 
@@ -252,18 +348,15 @@ class YorkjayaTaskQc(models.Model):
                 )
         self._apply_qc_template()
 
-    # ------------------------------------------------------------------
-    # Penyelesaian pemeriksaan (UC-07 langkah 7 & alternatif 4a)
-    # ------------------------------------------------------------------
     def write(self, vals):
         if vals.get("state") == "working":
-            # Kembali ke pengerjaan setelah QC / BAPP ditolak = putaran QC berikutnya.
             for task in self.filtered(lambda t: t.state in ("qc_ready", "approved", "bapp_submitted")):
                 super(YorkjayaTaskQc, task).write({"qc_round": task.qc_round + 1})
         return super().write(vals)
 
     def action_complete_qc(self):
         """Supervisor menyelesaikan pemeriksaan: Lulus QC atau kembali ke pengerjaan (Perlu Perbaikan)."""
+        self._check_task_operator_permission()
         for task in self:
             if task.state != "qc_ready":
                 raise UserError(_("Pemeriksaan QC hanya dapat diselesaikan saat task berstatus Siap QC."))
@@ -287,6 +380,7 @@ class YorkjayaTaskQc(models.Model):
                     )
                 task._qc_return_for_fix(failed)
                 continue
+
             problems = [
                 _("- %(item)s: belum diperiksa", item=r.item_name)
                 for r in mandatory
@@ -304,7 +398,8 @@ class YorkjayaTaskQc(models.Model):
                         items="\n".join(problems),
                     )
                 )
-            task.write({"state": "approved"})
+
+            task.sudo().write({"state": "approved"})
             task.message_post(
                 body=_(
                     "Pemeriksaan QC putaran %(round)s: seluruh %(count)s butir wajib LULUS dan terverifikasi.",
@@ -334,4 +429,4 @@ class YorkjayaTaskQc(models.Model):
                 note=_("%(count)s butir QC wajib gagal. Perbaiki pekerjaan lalu lakukan QC ulang.", count=len(failed)),
                 user_id=self.supervisor_id.id,
             )
-        self.write({"state": "working"})
+        self.sudo().write({"state": "working"})

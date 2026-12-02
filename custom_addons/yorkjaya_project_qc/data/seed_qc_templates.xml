@@ -1,64 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- F-06 / FR-10: Master template checklist QC awal per jenis pekerjaan (PIC: Orang 3) -->
 <odoo noupdate="1">
-    <!-- 1. Instalasi Unit -->
     <record id="qc_template_instalasi" model="yorkjaya.qc.template">
         <field name="name">Standar QC Instalasi Unit HVAC</field>
         <field name="work_type">instalasi</field>
         <field name="manager_id" ref="base.user_admin"/>
-        <field name="description">Pemeriksaan mutu pemasangan unit AC/chiller, pemipaan refrigeran, dan kelistrikan sebelum serah terima.</field>
+        <field name="description">Pemeriksaan mutu pemasangan unit sebelum serah terima.</field>
         <field name="line_ids" eval="[
-            (0, 0, {'sequence': 10, 'name': 'Posisi dan kedudukan unit', 'pass_criteria': 'Unit terpasang rata (waterpass), dudukan/bracket kokoh, dan jarak servis sesuai manual pabrikan.', 'is_mandatory': True}),
-            (0, 0, {'sequence': 20, 'name': 'Uji tekanan pipa refrigeran (nitrogen)', 'pass_criteria': 'Tekanan uji nitrogen bertahan 24 jam tanpa penurunan.', 'is_mandatory': True}),
-            (0, 0, {'sequence': 30, 'name': 'Vakum sistem refrigeran', 'pass_criteria': 'Vakum mencapai maksimal 500 micron dan stabil saat pompa dimatikan.', 'is_mandatory': True}),
-            (0, 0, {'sequence': 40, 'name': 'Instalasi kelistrikan dan grounding', 'pass_criteria': 'Ukuran kabel dan MCB sesuai spesifikasi, terminal kencang, grounding terpasang.', 'is_mandatory': True}),
-            (0, 0, {'sequence': 50, 'name': 'Saluran pembuangan kondensat', 'pass_criteria': 'Air kondensat mengalir lancar tanpa genangan maupun tetesan.', 'is_mandatory': True}),
-            (0, 0, {'sequence': 60, 'name': 'Test run dan parameter operasi', 'pass_criteria': 'Tekanan kerja dan arus kompresor dalam batas nameplate, suhu supply tercapai.', 'is_mandatory': True}),
-            (0, 0, {'sequence': 70, 'name': 'Kebersihan area kerja', 'pass_criteria': 'Sisa material dan kotoran dibersihkan dari lokasi pelanggan.', 'is_mandatory': False}),
+            (0, 0, {'sequence': 10, 'name': 'Posisi dan kedudukan unit', 'pass_criteria': 'Unit terpasang rata, dudukan kokoh, dan ruang servis sesuai petunjuk pabrikan.', 'is_mandatory': True}),
+            (0, 0, {'sequence': 20, 'name': 'Uji tekanan pipa refrigeran', 'pass_criteria': 'Hasil uji tekanan sesuai spesifikasi dan tidak ada penurunan tekanan.', 'is_mandatory': True}),
+            (0, 0, {'sequence': 30, 'name': 'Vakum sistem refrigeran', 'pass_criteria': 'Hasil vakum sesuai spesifikasi dan stabil.', 'is_mandatory': True}),
+            (0, 0, {'sequence': 40, 'name': 'Instalasi kelistrikan dan grounding', 'pass_criteria': 'Kabel, pengaman, dan grounding sesuai spesifikasi.', 'is_mandatory': True}),
+            (0, 0, {'sequence': 50, 'name': 'Saluran pembuangan kondensat', 'pass_criteria': 'Air kondensat mengalir lancar tanpa genangan.', 'is_mandatory': True}),
+            (0, 0, {'sequence': 60, 'name': 'Test run dan parameter operasi', 'pass_criteria': 'Parameter operasi berada dalam batas yang ditetapkan pabrikan.', 'is_mandatory': True}),
+            (0, 0, {'sequence': 70, 'name': 'Kebersihan area kerja', 'pass_criteria': 'Sisa material dibersihkan dari lokasi pelanggan.', 'is_mandatory': False}),
         ]"/>
     </record>
-
-    <!-- 2. Insulasi Pipa/Tangki -->
     <record id="qc_template_insulasi" model="yorkjaya.qc.template">
         <field name="name">Standar QC Insulasi Pipa/Tangki</field>
         <field name="work_type">insulasi</field>
         <field name="manager_id" ref="base.user_admin"/>
-        <field name="description">Pemeriksaan kerapian dan efektivitas insulasi pipa chiller/tangki. Kerapian finishing menjadi penyebab utama BAPP ditolak pelanggan.</field>
+        <field name="description">Pemeriksaan kerapian dan efektivitas insulasi.</field>
         <field name="line_ids" eval="[
-            (0, 0, {'sequence': 10, 'name': 'Material dan ketebalan insulasi', 'pass_criteria': 'Jenis material dan ketebalan insulasi sesuai spesifikasi PO.', 'is_mandatory': True}),
-            (0, 0, {'sequence': 20, 'name': 'Sambungan dan vapor barrier', 'pass_criteria': 'Seluruh sambungan rapat dan tertutup lem/tape tanpa celah.', 'is_mandatory': True}),
-            (0, 0, {'sequence': 30, 'name': 'Kerapian finishing / cladding', 'pass_criteria': 'Permukaan rata, tidak sobek/bergelombang, cladding terpasang rapi dan sejajar.', 'is_mandatory': True}),
-            (0, 0, {'sequence': 40, 'name': 'Bebas kondensasi saat operasi', 'pass_criteria': 'Tidak ada embun/tetesan pada permukaan insulasi saat sistem beroperasi.', 'is_mandatory': True}),
-            (0, 0, {'sequence': 50, 'name': 'Penandaan arah aliran dan label pipa', 'pass_criteria': 'Label dan panah arah aliran terpasang sesuai standar pelanggan.', 'is_mandatory': False}),
+            (0, 0, {'sequence': 10, 'name': 'Material dan ketebalan insulasi', 'pass_criteria': 'Material dan ketebalan sesuai spesifikasi PO.', 'is_mandatory': True}),
+            (0, 0, {'sequence': 20, 'name': 'Sambungan dan lapisan penahan uap', 'pass_criteria': 'Seluruh sambungan rapat tanpa celah.', 'is_mandatory': True}),
+            (0, 0, {'sequence': 30, 'name': 'Kerapian finishing', 'pass_criteria': 'Permukaan rata, tidak sobek, dan terpasang rapi.', 'is_mandatory': True}),
+            (0, 0, {'sequence': 40, 'name': 'Bebas kondensasi saat operasi', 'pass_criteria': 'Tidak ada embun pada permukaan insulasi saat sistem beroperasi.', 'is_mandatory': True}),
+            (0, 0, {'sequence': 50, 'name': 'Penandaan pipa', 'pass_criteria': 'Label dan arah aliran terpasang sesuai standar pelanggan.', 'is_mandatory': False}),
         ]"/>
     </record>
-
-    <!-- 3. Maintenance Rutin -->
     <record id="qc_template_maintenance" model="yorkjaya.qc.template">
-        <field name="name">Standar QC Maintenance Rutin Chiller</field>
+        <field name="name">Standar QC Maintenance Rutin</field>
         <field name="work_type">maintenance</field>
         <field name="manager_id" ref="base.user_admin"/>
-        <field name="description">Checklist kunjungan maintenance berkala sesuai kontrak maintenance.</field>
+        <field name="description">Checklist kunjungan maintenance berkala.</field>
         <field name="line_ids" eval="[
-            (0, 0, {'sequence': 10, 'name': 'Pembersihan coil kondensor dan evaporator', 'pass_criteria': 'Coil bersih dari debu/kerak, sirip tidak penyok.', 'is_mandatory': True}),
-            (0, 0, {'sequence': 20, 'name': 'Tekanan dan level refrigeran', 'pass_criteria': 'Tekanan suction/discharge dalam rentang normal, tidak ada indikasi kebocoran.', 'is_mandatory': True}),
-            (0, 0, {'sequence': 30, 'name': 'Arus kompresor', 'pass_criteria': 'Arus kerja tidak melebihi RLA pada nameplate.', 'is_mandatory': True}),
-            (0, 0, {'sequence': 40, 'name': 'Kondisi oli dan filter', 'pass_criteria': 'Level oli normal; filter dibersihkan atau diganti sesuai jadwal.', 'is_mandatory': True}),
-            (0, 0, {'sequence': 50, 'name': 'Pengisian log sheet operasi', 'pass_criteria': 'Log sheet parameter operasi terisi lengkap dan ditandatangani teknisi.', 'is_mandatory': False}),
+            (0, 0, {'sequence': 10, 'name': 'Pembersihan komponen penukar panas', 'pass_criteria': 'Komponen bersih dari debu dan kerak.', 'is_mandatory': True}),
+            (0, 0, {'sequence': 20, 'name': 'Pemeriksaan tekanan refrigeran', 'pass_criteria': 'Tekanan berada pada rentang normal dan tidak ada indikasi kebocoran.', 'is_mandatory': True}),
+            (0, 0, {'sequence': 30, 'name': 'Pemeriksaan arus kerja', 'pass_criteria': 'Arus kerja tidak melebihi batas pada nameplate.', 'is_mandatory': True}),
+            (0, 0, {'sequence': 40, 'name': 'Pemeriksaan pelumas dan filter', 'pass_criteria': 'Kondisi normal atau sudah dibersihkan dan diganti sesuai jadwal.', 'is_mandatory': True}),
+            (0, 0, {'sequence': 50, 'name': 'Pengisian log operasi', 'pass_criteria': 'Log operasi terisi lengkap dan ditandatangani teknisi.', 'is_mandatory': False}),
         ]"/>
     </record>
-
-    <!-- 4. Perbaikan / Repair -->
     <record id="qc_template_perbaikan" model="yorkjaya.qc.template">
-        <field name="name">Standar QC Perbaikan Chiller</field>
+        <field name="name">Standar QC Perbaikan</field>
         <field name="work_type">perbaikan</field>
         <field name="manager_id" ref="base.user_admin"/>
-        <field name="description">Pemeriksaan mutu setelah perbaikan/penggantian komponen chiller atau unit AC.</field>
+        <field name="description">Pemeriksaan mutu setelah perbaikan atau penggantian komponen.</field>
         <field name="line_ids" eval="[
-            (0, 0, {'sequence': 10, 'name': 'Dokumentasi kerusakan awal', 'pass_criteria': 'Penyebab kerusakan tercatat beserta foto sebelum perbaikan.', 'is_mandatory': True}),
-            (0, 0, {'sequence': 20, 'name': 'Kesesuaian komponen pengganti', 'pass_criteria': 'Part number/spesifikasi komponen pengganti sesuai unit dan PO.', 'is_mandatory': True}),
-            (0, 0, {'sequence': 30, 'name': 'Uji kebocoran setelah perbaikan', 'pass_criteria': 'Tidak ditemukan kebocoran pada uji tekanan/leak detector.', 'is_mandatory': True}),
-            (0, 0, {'sequence': 40, 'name': 'Test run pasca perbaikan', 'pass_criteria': 'Unit beroperasi normal minimal 1 jam tanpa alarm/trip.', 'is_mandatory': True}),
+            (0, 0, {'sequence': 10, 'name': 'Dokumentasi kerusakan awal', 'pass_criteria': 'Penyebab kerusakan dan foto kondisi awal tercatat.', 'is_mandatory': True}),
+            (0, 0, {'sequence': 20, 'name': 'Kesesuaian komponen pengganti', 'pass_criteria': 'Komponen pengganti sesuai unit dan PO.', 'is_mandatory': True}),
+            (0, 0, {'sequence': 30, 'name': 'Uji kebocoran setelah perbaikan', 'pass_criteria': 'Tidak ditemukan kebocoran pada uji setelah perbaikan.', 'is_mandatory': True}),
+            (0, 0, {'sequence': 40, 'name': 'Test run pasca perbaikan', 'pass_criteria': 'Unit beroperasi normal tanpa alarm.', 'is_mandatory': True}),
             (0, 0, {'sequence': 50, 'name': 'Kebersihan area kerja', 'pass_criteria': 'Komponen bekas dan sisa material diangkut dari lokasi.', 'is_mandatory': False}),
         ]"/>
     </record>

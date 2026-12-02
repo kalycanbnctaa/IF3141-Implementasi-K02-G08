@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- F-07 / FR-02 / UC-07: L-13 Daftar Task Pemeriksaan QC & L-14 Checklist QC pada Task (PIC: Orang 3) -->
 <odoo>
-    <!-- L-14: Tab Checklist QC pada formulir task -->
     <record id="yorkjaya_task_view_form_inherit_qc" model="ir.ui.view">
         <field name="name">yorkjaya.task.form.inherit.qc</field>
         <field name="model">yorkjaya.task</field>
@@ -20,63 +18,60 @@
                 <field name="qc_template_id" options="{'no_create': True}"
                        readonly="state not in ('assigned', 'working', 'qc_ready')"/>
             </xpath>
-            <xpath expr="//sheet" position="inside">
-                <notebook>
-                    <page string="Checklist QC" name="qc_checklist">
+            <xpath expr="//notebook[@name='task_notebook']" position="inside">
+                <page string="Checklist QC" name="qc_checklist">
+                    <group>
                         <group>
-                            <group>
-                                <field name="qc_status" widget="badge"
-                                       decoration-muted="qc_status == 'none'"
-                                       decoration-warning="qc_status == 'in_progress'"
-                                       decoration-danger="qc_status == 'needs_fix'"
-                                       decoration-success="qc_status == 'passed'"/>
-                                <field name="qc_round"/>
-                            </group>
-                            <group>
-                                <label for="qc_mandatory_passed_count" string="Butir Wajib Lulus"/>
-                                <div class="o_row">
-                                    <field name="qc_mandatory_passed_count" class="oe_inline"/>
-                                    <span>/</span>
-                                    <field name="qc_mandatory_count" class="oe_inline"/>
-                                </div>
-                                <field name="qc_item_count"/>
-                            </group>
+                            <field name="qc_status" widget="badge"
+                                   decoration-muted="qc_status == 'none'"
+                                   decoration-warning="qc_status == 'in_progress'"
+                                   decoration-danger="qc_status == 'needs_fix'"
+                                   decoration-success="qc_status == 'passed'"/>
+                            <field name="qc_round"/>
                         </group>
-                        <div class="alert alert-info mb-2" role="alert" invisible="state == 'qc_ready'">
-                            Hasil QC hanya dapat diisi saat task berstatus <b>Siap QC</b>.
-                            Kriteria khusus PO dapat ditambahkan sebagai baris baru dengan Sumber Standar "Kriteria Khusus PO".
-                        </div>
-                        <field name="qc_result_ids" context="{'default_source_type': 'po_special'}">
-                            <tree editable="bottom"
-                                  decoration-danger="result_status == 'fail'"
-                                  decoration-success="result_status == 'pass' and is_verified">
-                                <field name="sequence" widget="handle"/>
-                                <field name="template_line_id" column_invisible="True"/>
-                                <field name="item_name" readonly="template_line_id"/>
-                                <field name="acceptance_criteria" readonly="template_line_id"/>
-                                <field name="source_type" readonly="template_line_id"/>
-                                <field name="is_mandatory" readonly="template_line_id"/>
-                                <field name="result_status"
-                                       readonly="parent.state != 'qc_ready'"
-                                       decoration-success="result_status == 'pass'"
-                                       decoration-danger="result_status == 'fail'"/>
-                                <field name="inspection_notes" readonly="parent.state != 'qc_ready'"/>
-                                <field name="qc_photo_filename" column_invisible="True"/>
-                                <field name="qc_photo_file" widget="binary" filename="qc_photo_filename"
-                                       readonly="parent.state != 'qc_ready'"/>
-                                <field name="is_verified" widget="boolean_toggle"
-                                       readonly="parent.state != 'qc_ready' or result_status == 'pending'"/>
-                                <field name="verified_by_id" optional="hide"/>
-                                <field name="verified_at" optional="hide"/>
-                            </tree>
-                        </field>
-                    </page>
-                </notebook>
+                        <group>
+                            <label for="qc_mandatory_passed_count" string="Butir Wajib Lulus"/>
+                            <div class="o_row">
+                                <field name="qc_mandatory_passed_count" class="oe_inline"/>
+                                <span>/</span>
+                                <field name="qc_mandatory_count" class="oe_inline"/>
+                            </div>
+                            <field name="qc_item_count"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-info mb-2" role="alert" invisible="state == 'qc_ready'">
+                        Hasil QC hanya dapat diisi saat task berstatus <b>Siap QC</b>.
+                        Kriteria khusus PO dapat ditambahkan sebagai baris baru dengan Sumber Standar "Kriteria Khusus PO".
+                    </div>
+                    <field name="qc_result_ids" context="{'default_source_type': 'po_special'}">
+                        <tree editable="bottom"
+                              decoration-danger="result_status == 'fail'"
+                              decoration-success="result_status == 'pass' and is_verified">
+                            <field name="sequence" widget="handle"/>
+                            <field name="template_line_id" column_invisible="True"/>
+                            <field name="item_name" readonly="template_line_id"/>
+                            <field name="acceptance_criteria" readonly="template_line_id"/>
+                            <field name="source_type" readonly="template_line_id"/>
+                            <field name="is_mandatory" readonly="template_line_id"/>
+                            <field name="result_status"
+                                   readonly="parent.state != 'qc_ready'"
+                                   decoration-success="result_status == 'pass'"
+                                   decoration-danger="result_status == 'fail'"/>
+                            <field name="inspection_notes" readonly="parent.state != 'qc_ready'"/>
+                            <field name="qc_photo_filename" column_invisible="True"/>
+                            <field name="qc_photo_file" widget="binary" filename="qc_photo_filename"
+                                   readonly="parent.state != 'qc_ready'"/>
+                            <field name="is_verified" widget="boolean_toggle"
+                                   readonly="parent.state != 'qc_ready' or result_status == 'pending'"/>
+                            <field name="verified_by_id" optional="hide"/>
+                            <field name="verified_at" optional="hide"/>
+                        </tree>
+                    </field>
+                </page>
             </xpath>
         </field>
     </record>
 
-    <!-- Kolom Status QC pada tab Daftar Penugasan di formulir Proyek -->
     <record id="yorkjaya_project_view_form_inherit_qc" model="ir.ui.view">
         <field name="name">yorkjaya.project.form.inherit.qc</field>
         <field name="model">yorkjaya.project</field>
@@ -91,7 +86,6 @@
         </field>
     </record>
 
-    <!-- L-13: Daftar Task Pemeriksaan QC -->
     <record id="yorkjaya_task_view_tree_qc" model="ir.ui.view">
         <field name="name">yorkjaya.task.tree.qc</field>
         <field name="model">yorkjaya.task</field>
@@ -150,7 +144,6 @@
         </field>
     </record>
 
-    <!-- Rekap seluruh butir hasil QC (Manager / Direktur) -->
     <record id="yorkjaya_qc_result_view_tree" model="ir.ui.view">
         <field name="name">yorkjaya.qc.result.tree</field>
         <field name="model">yorkjaya.qc.result</field>
@@ -182,19 +175,21 @@
                     <group>
                         <group string="Butir Pemeriksaan">
                             <field name="task_id" readonly="1"/>
+                            <field name="task_state" invisible="1"/>
                             <field name="project_id"/>
                             <field name="template_line_id" invisible="1"/>
-                            <field name="item_name" readonly="template_line_id"/>
-                            <field name="acceptance_criteria" readonly="template_line_id"/>
-                            <field name="source_type" readonly="template_line_id"/>
-                            <field name="is_mandatory" readonly="template_line_id"/>
+                            <field name="item_name" readonly="template_line_id or task_state != 'qc_ready'"/>
+                            <field name="acceptance_criteria" readonly="template_line_id or task_state != 'qc_ready'"/>
+                            <field name="source_type" readonly="template_line_id or task_state != 'qc_ready'"/>
+                            <field name="is_mandatory" readonly="template_line_id or task_state != 'qc_ready'"/>
                         </group>
                         <group string="Hasil &amp; Verifikasi">
-                            <field name="result_status"/>
-                            <field name="inspection_notes"/>
+                            <field name="result_status" readonly="task_state != 'qc_ready'"/>
+                            <field name="inspection_notes" readonly="task_state != 'qc_ready'"/>
                             <field name="qc_photo_filename" invisible="1"/>
-                            <field name="qc_photo_file" widget="image" options="{'size': [240, 240]}"/>
-                            <field name="is_verified" readonly="result_status == 'pending'"/>
+                            <field name="qc_photo_file" widget="image" options="{'size': [240, 240]}"
+                                   readonly="task_state != 'qc_ready'"/>
+                            <field name="is_verified" readonly="task_state != 'qc_ready' or result_status == 'pending'"/>
                             <field name="verified_by_id"/>
                             <field name="verified_at"/>
                         </group>

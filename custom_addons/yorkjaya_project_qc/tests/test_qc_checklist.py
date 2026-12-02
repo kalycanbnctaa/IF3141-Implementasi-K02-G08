@@ -1,4 +1,4 @@
-"""Unit test F-06 (FR-10 / UC-06) dan F-07 (FR-02 / UC-07) — PIC: Orang 3."""
+"""Unit test F-06 (FR-10 / UC-06) dan F-07 (FR-02 / UC-07)."""
 
 from datetime import timedelta
 
@@ -192,5 +192,19 @@ class TestQcChecklist(TransactionCase):
         self.assertEqual(task.qc_mandatory_passed_count, 3)
         task.action_complete_qc()
         self.assertEqual(task.state, "approved")
-        # Stage Gate (Orang 4) menerima hasil QC; butir opsional yang pending tidak memblokir.
+        # Stage Gate menerima hasil QC; butir opsional yang pending tidak memblokir.
         self.assertTrue(task.check_stage_gate_qc())
+
+    def test_08_supervisor_cannot_unmark_mandatory(self):
+        """Stage Gate tidak boleh dilewati lewat RPC dengan mengubah butir wajib template."""
+        task = self._to_qc_ready(self._create_task())
+        item = task.qc_result_ids[0]
+        with self.assertRaises(AccessError):
+            item.with_user(self.supervisor).write({"is_mandatory": False})
+        with self.assertRaises(AccessError):
+            item.with_user(self.supervisor).write({"acceptance_criteria": "Apa saja"})
+        self.assertTrue(item.is_mandatory)
+        # Supervisor tetap dapat mengisi hasil; Manager dapat mengubah butir.
+        item.with_user(self.supervisor).write({"result_status": "pass", "is_verified": True})
+        item.with_user(self.manager).write({"is_mandatory": False})
+        self.assertFalse(item.is_mandatory)
