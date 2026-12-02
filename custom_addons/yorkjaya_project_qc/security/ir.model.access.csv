@@ -37,8 +37,8 @@ access_yorkjaya_bapp_manager,yorkjaya.bapp.manager,model_yorkjaya_bapp,group_yor
 access_yorkjaya_bapp_director,yorkjaya.bapp.director,model_yorkjaya_bapp,group_yorkjaya_director,1,0,0,0
 access_yorkjaya_bapp_finance,yorkjaya.bapp.finance,model_yorkjaya_bapp,group_yorkjaya_finance,1,0,0,0
 access_yorkjaya_bapp_admin,yorkjaya.bapp.admin,model_yorkjaya_bapp,group_yorkjaya_admin,1,1,1,1
-access_yorkjaya_bapp_qc_line_supervisor,yorkjaya.bapp.qc.line.supervisor,model_yorkjaya_bapp_qc_line,group_yorkjaya_supervisor,1,1,1,0
-access_yorkjaya_bapp_qc_line_manager,yorkjaya.bapp.qc.line.manager,model_yorkjaya_bapp_qc_line,group_yorkjaya_manager,1,1,1,1
+access_yorkjaya_bapp_qc_line_supervisor,yorkjaya.bapp.qc.line.supervisor,model_yorkjaya_bapp_qc_line,group_yorkjaya_supervisor,1,0,0,0
+access_yorkjaya_bapp_qc_line_manager,yorkjaya.bapp.qc.line.manager,model_yorkjaya_bapp_qc_line,group_yorkjaya_manager,1,0,0,0
 access_yorkjaya_bapp_qc_line_director,yorkjaya.bapp.qc.line.director,model_yorkjaya_bapp_qc_line,group_yorkjaya_director,1,0,0,0
 access_yorkjaya_bapp_qc_line_finance,yorkjaya.bapp.qc.line.finance,model_yorkjaya_bapp_qc_line,group_yorkjaya_finance,1,0,0,0
 access_yorkjaya_bapp_qc_line_admin,yorkjaya.bapp.qc.line.admin,model_yorkjaya_bapp_qc_line,group_yorkjaya_admin,1,1,1,1
@@ -50,7 +50,7 @@ access_yorkjaya_bapp_revision_admin,yorkjaya.bapp.revision.admin,model_yorkjaya_
 access_yorkjaya_bapp_reject_wizard_supervisor,yorkjaya.bapp.reject.wizard.supervisor,model_yorkjaya_bapp_reject_wizard,group_yorkjaya_supervisor,1,1,1,1
 access_yorkjaya_bapp_reject_wizard_manager,yorkjaya.bapp.reject.wizard.manager,model_yorkjaya_bapp_reject_wizard,group_yorkjaya_manager,1,1,1,1
 access_yorkjaya_bapp_reject_wizard_admin,yorkjaya.bapp.reject.wizard.admin,model_yorkjaya_bapp_reject_wizard,group_yorkjaya_admin,1,1,1,1
-access_yorkjaya_invoice_finance,yorkjaya.invoice.finance,model_yorkjaya_invoice,group_yorkjaya_finance,1,1,1,0
+access_yorkjaya_invoice_finance,yorkjaya.invoice.finance,model_yorkjaya_invoice,group_yorkjaya_finance,1,1,0,0
 access_yorkjaya_invoice_manager,yorkjaya.invoice.manager,model_yorkjaya_invoice,group_yorkjaya_manager,1,0,0,0
 access_yorkjaya_invoice_director,yorkjaya.invoice.director,model_yorkjaya_invoice,group_yorkjaya_director,1,0,0,0
 access_yorkjaya_invoice_admin,yorkjaya.invoice.admin,model_yorkjaya_invoice,group_yorkjaya_admin,1,1,1,1
