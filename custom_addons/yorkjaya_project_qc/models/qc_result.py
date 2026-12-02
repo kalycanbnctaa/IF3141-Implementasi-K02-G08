@@ -400,6 +400,7 @@ class YorkjayaTaskQc(models.Model):
                 )
 
             task.sudo().write({"state": "approved"})
+            task._qc_close_fix_activities()
             task.message_post(
                 body=_(
                     "Pemeriksaan QC putaran %(round)s: seluruh %(count)s butir wajib LULUS dan terverifikasi.",
@@ -409,6 +410,16 @@ class YorkjayaTaskQc(models.Model):
                 subtype_xmlid="mail.mt_note",
             )
         return True
+
+    def _qc_close_fix_activities(self):
+        """Tandai selesai aktivitas "Perbaikan hasil QC" yang masih terbuka setelah QC ulang lulus."""
+        summary = _("Perbaikan hasil QC")
+        for task in self:
+            fix_activities = task.activity_ids.filtered(lambda a: a.summary == summary)
+            if fix_activities:
+                fix_activities.action_feedback(
+                    feedback=_("QC ulang putaran %(round)s lulus.", round=task.qc_round)
+                )
 
     def _qc_return_for_fix(self, failed):
         """UC-07 alternatif 4a: tandai Perlu Perbaikan, beri tahu Supervisor, kembali ke pengerjaan."""
