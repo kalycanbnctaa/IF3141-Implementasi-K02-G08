@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Tree View Invoice Penagihan (FR-07 / F-11 / UC-11) -->
     <record id="yorkjaya_invoice_view_tree" model="ir.ui.view">
         <field name="name">yorkjaya.invoice.tree</field>
         <field name="model">yorkjaya.invoice</field>
         <field name="arch" type="xml">
-            <tree string="Daftar Invoice Proyek"
+            <tree string="Daftar Invoice Proyek" create="0"
                   decoration-info="state == 'draft'"
                   decoration-primary="state == 'posted'"
                   decoration-success="state == 'paid'"
@@ -32,12 +31,11 @@
         </field>
     </record>
 
-    <!-- Form View Invoice Penagihan -->
     <record id="yorkjaya_invoice_view_form" model="ir.ui.view">
         <field name="name">yorkjaya.invoice.form</field>
         <field name="model">yorkjaya.invoice</field>
         <field name="arch" type="xml">
-            <form string="Invoice Penagihan Proyek">
+            <form string="Invoice Penagihan Proyek" create="0">
                 <header>
                     <button name="action_confirm_invoice" type="object"
                             string="Konfirmasi &amp; Terbitkan Invoice Final"
@@ -128,7 +126,6 @@
         </field>
     </record>
 
-    <!-- Search View Invoice Penagihan -->
     <record id="yorkjaya_invoice_view_search" model="ir.ui.view">
         <field name="name">yorkjaya.invoice.search</field>
         <field name="model">yorkjaya.invoice</field>
@@ -153,7 +150,6 @@
         </field>
     </record>
 
-    <!-- Action Menu Invoice -->
     <record id="yorkjaya_invoice_action" model="ir.actions.act_window">
         <field name="name">Invoice Proyek</field>
         <field name="res_model">yorkjaya.invoice</field>
@@ -166,7 +162,6 @@
         </field>
     </record>
 
-    <!-- Inherit Form Proyek untuk menyembunyikan nominal kontrak dari Supervisor & menampilkan tab Invoice -->
     <record id="yorkjaya_project_view_form_invoice" model="ir.ui.view">
         <field name="name">yorkjaya.project.form.invoice</field>
         <field name="model">yorkjaya.project</field>

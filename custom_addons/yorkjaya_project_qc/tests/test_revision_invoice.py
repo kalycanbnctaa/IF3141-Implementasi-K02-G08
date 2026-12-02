@@ -19,6 +19,7 @@ class TestRevisionInvoice(TransactionCase):
         group_supervisor = cls.env.ref("yorkjaya_project_qc.group_yorkjaya_supervisor")
         group_manager = cls.env.ref("yorkjaya_project_qc.group_yorkjaya_manager")
         group_finance = cls.env.ref("yorkjaya_project_qc.group_yorkjaya_finance")
+        group_admin = cls.env.ref("yorkjaya_project_qc.group_yorkjaya_admin")
 
         cls.user_supervisor = cls.env["res.users"].create(
             {
@@ -50,6 +51,16 @@ class TestRevisionInvoice(TransactionCase):
                 "groups_id": [(6, 0, [group_finance.id])],
             }
         )
+        cls.user_admin = cls.env["res.users"].with_context(no_reset_password=True).create(
+            {
+                "name": "Admin Uji",
+                "login": "admin_rev_test",
+                "email": "admin.rev@yorkjaya.test",
+                "company_id": company.id,
+                "company_ids": [(6, 0, [company.id])],
+                "groups_id": [(6, 0, [group_admin.id])],
+            }
+        )
 
     def _setup_project_and_submitted_bapp(self, po_code="PO-05-2026-001"):
         today = fields.Date.context_today(self.env.user)
@@ -75,17 +86,16 @@ class TestRevisionInvoice(TransactionCase):
                 "state": "qc_ready",
             }
         )
-        if "yorkjaya.qc.result" in self.env:
-            self.env["yorkjaya.qc.result"].create(
-                {
-                    "task_id": task.id,
-                    "item_name": "Uji Tekanan Nitrogen 24 Jam",
-                    "acceptance_criteria": "Tekanan stabil tanpa kebocoran",
-                    "is_mandatory": True,
-                    "result_status": "pass",
-                    "is_verified": True,
-                }
-            )
+        self.env["yorkjaya.qc.result"].create(
+            {
+                "task_id": task.id,
+                "item_name": "Uji fungsi unit",
+                "acceptance_criteria": "Unit beroperasi normal tanpa alarm",
+                "is_mandatory": True,
+                "result_status": "pass",
+                "is_verified": True,
+            }
+        )
         task.state = "approved"
         bapp = self.env["yorkjaya.bapp"].create(
             {
@@ -142,11 +152,14 @@ class TestRevisionInvoice(TransactionCase):
             rev.with_user(self.user_supervisor).action_mark_fixed()
             self.assertEqual(rev.fix_status, "fixed")
 
-        if "yorkjaya.qc.result" in self.env:
-            qc_items = self.env["yorkjaya.qc.result"].search([("task_id", "=", task.id)])
-            qc_items.write({"result_status": "pass", "is_verified": True})
+        self.assertEqual(task.state, "qc_ready")
+
+        qc_items = self.env["yorkjaya.qc.result"].search([("task_id", "=", task.id)])
+        qc_items.write({"result_status": "pass", "is_verified": True})
 
         for rev in bapp_v1.followup_ids:
+            with self.assertRaises(AccessError):
+                rev.with_user(self.user_supervisor).action_verify_re_qc()
             rev.with_user(self.user_manager).write(
                 {"re_qc_notes": "Hasil perbaikan lulus inspeksi QC ulang."}
             )
@@ -156,13 +169,19 @@ class TestRevisionInvoice(TransactionCase):
 
         self.assertTrue(bapp_v1.all_revisions_completed)
 
+        with self.assertRaises(UserError):
+            bapp_v1.with_user(self.user_supervisor).action_resubmit_after_revision()
+
+        task.with_user(self.user_supervisor).action_complete_qc()
+        self.assertEqual(task.state, "approved")
+
         bapp_v1.with_user(self.user_supervisor).action_resubmit_after_revision()
         bapp_v2 = task.bapp_ids.filtered(lambda b: b.id != bapp_v1.id)
         self.assertEqual(len(bapp_v2), 1)
         self.assertEqual(bapp_v2.revision_count, 2)
         self.assertEqual(bapp_v2.acceptance_status, "draft")
+        self.assertTrue(bapp_v2.qc_line_ids)
 
-        # Ajukan BAPP revisi ke pelanggan -> status dashboard proyek menjadi waiting_bapp
         bapp_v2.with_user(self.user_supervisor).action_submit_to_customer()
         self.assertEqual(bapp_v2.acceptance_status, "submitted")
         self.assertEqual(project.dashboard_status, "waiting_bapp")
@@ -203,13 +222,18 @@ class TestRevisionInvoice(TransactionCase):
         with self.assertRaises(UserError):
             inv.with_user(self.user_finance).action_print_invoice_pdf()
 
+        with self.assertRaises(UserError):
+            inv.with_user(self.user_finance).write({"state": "paid"})
+
         inv.with_user(self.user_finance).action_confirm_invoice()
         self.assertEqual(inv.state, "posted")
         self.assertEqual(inv.confirmed_by_id, self.user_finance)
         self.assertEqual(project.state, "invoiced")
 
-        with self.assertRaises(UserError):
+        with self.assertRaises(AccessError):
             inv.with_user(self.user_finance).unlink()
+        with self.assertRaisesRegex(UserError, "jejak audit"):
+            inv.with_user(self.user_admin).unlink()
 
         inv.with_user(self.user_finance).write({"payment_reference": "TRF-MANDIRI-20261130"})
         inv.with_user(self.user_finance).action_mark_paid()
@@ -249,3 +273,32 @@ class TestRevisionInvoice(TransactionCase):
 
         with self.assertRaises(ValidationError):
             inv.write({"tax_percent": 150.0})
+
+    def test_04_multi_task_project_not_finished_after_first_invoice(self):
+        """Proyek dengan lebih dari satu task tidak boleh 'Penagihan/Selesai' sebelum semua task ditagih."""
+        project, _task, bapp = self._setup_project_and_submitted_bapp("PO-05-2026-004")
+        today = fields.Date.context_today(self.env.user)
+        self.env["yorkjaya.task"].create(
+            {
+                "name": "Tahap 2 - Insulasi Pipa",
+                "project_id": project.id,
+                "supervisor_id": self.user_supervisor.id,
+                "deadline_date": today + timedelta(days=12),
+            }
+        )
+        bapp.write(
+            {
+                "customer_representative": "Bapak Joko",
+                "customer_response_date": today,
+                "signed_bapp_file": base64.b64encode(b"%PDF-1.4 signed bapp 004"),
+                "signed_bapp_filename": "BAPP_004_TTD.pdf",
+            }
+        )
+        bapp.action_record_approved()
+        inv = self.env["yorkjaya.invoice"].search([("bapp_id", "=", bapp.id)], limit=1)
+        inv.with_user(self.user_finance).action_confirm_invoice()
+        self.assertEqual(inv.state, "posted")
+        self.assertEqual(project.state, "in_progress")
+        inv.with_user(self.user_finance).action_mark_paid()
+        self.assertEqual(inv.state, "paid")
+        self.assertEqual(project.state, "in_progress")
