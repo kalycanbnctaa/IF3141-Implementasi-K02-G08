@@ -17,6 +17,7 @@ class TestStageGateBapp(TransactionCase):
                 "name": "Instalasi VRF Gedung Graha Sentosa",
                 "po_number": "PO-2026-BAPP-001",
                 "client_name": "PT Graha Sentosa",
+                "site_location": "Gedung Graha Sentosa, Lantai 1",
                 "start_date": today,
                 "deadline_date": today + timedelta(days=14),
             }
@@ -43,25 +44,31 @@ class TestStageGateBapp(TransactionCase):
 
         self.task.write({"progress_percent": 100.0, "state": "qc_ready"})
 
-        if "yorkjaya.qc.result" in self.env:
-            with self.assertRaises(UserError):
-                self.task.action_open_or_generate_bapp()
+        # Belum ada butir QC sama sekali -> tetap diblokir
+        with self.assertRaises(UserError):
+            self.task.action_open_or_generate_bapp()
 
-            qc_item = self.env["yorkjaya.qc.result"].create(
-                {
-                    "task_id": self.task.id,
-                    "item_name": "Uji tekanan pipa refrigeran (nitrogen)",
-                    "acceptance_criteria": "Tekanan uji bertahan 24 jam tanpa penurunan",
-                    "is_mandatory": True,
-                    "result_status": "fail",
-                    "is_verified": False,
-                }
-            )
-            with self.assertRaises(UserError):
-                self.task.action_open_or_generate_bapp()
+        qc_item = self.env["yorkjaya.qc.result"].create(
+            {
+                "task_id": self.task.id,
+                "item_name": "Uji fungsi unit",
+                "acceptance_criteria": "Unit beroperasi normal",
+                "is_mandatory": True,
+                "result_status": "fail",
+                "is_verified": False,
+            }
+        )
+        with self.assertRaises(UserError):
+            self.task.action_open_or_generate_bapp()
 
-            # Luluskan dan verifikasi item QC -> BAPP dapat dibuat & diajukan
-            qc_item.write({"result_status": "pass", "is_verified": True})
+        # Luluskan dan verifikasi item QC, tetapi belum klik Selesai Pemeriksaan QC (masih qc_ready) -> tetap diblokir
+        qc_item.write({"result_status": "pass", "is_verified": True})
+        with self.assertRaises(UserError):
+            self.task.action_open_or_generate_bapp()
+
+        # Selesaikan pemeriksaan QC sehingga state menjadi 'approved' (Lolos QC) -> BAPP dapat dibuat & diajukan
+        self.task.action_complete_qc()
+        self.assertEqual(self.task.state, "approved")
 
         action = self.task.action_open_or_generate_bapp()
         bapp = self.env["yorkjaya.bapp"].browse(action["res_id"])
@@ -69,14 +76,19 @@ class TestStageGateBapp(TransactionCase):
         self.assertEqual(bapp.acceptance_status, "draft")
         self.assertEqual(bapp.customer_name, "PT Graha Sentosa")
         self.assertEqual(bapp.po_number, "PO-2026-BAPP-001")
+        self.assertEqual(bapp.work_location, "Gedung Graha Sentosa, Lantai 1")
 
-        # Validasi task tidak bisa langsung diubah ke bapp_approved sebelum BAPP disetujui
+        # Task tidak bisa langsung diubah ke bapp_approved sebelum BAPP disetujui
         with self.assertRaises(UserError):
             self.task.write({"state": "bapp_approved"})
 
         bapp.action_submit_to_customer()
         self.assertEqual(bapp.acceptance_status, "submitted")
         self.assertEqual(self.task.state, "bapp_submitted")
+
+        # BAPP yang sudah diajukan tidak boleh diajukan ulang
+        with self.assertRaises(UserError):
+            bapp.action_submit_to_customer()
 
         # Validasi wajib unggah file BAPP TTD saat mencatat disetujui
         bapp.customer_representative = "Bambang Hartono"
@@ -90,5 +102,11 @@ class TestStageGateBapp(TransactionCase):
             }
         )
         bapp.action_record_approved()
+        self.assertEqual(bapp.acceptance_status, "approved")
+        self.assertEqual(self.task.state, "bapp_approved")
+
+        # BAPP approved tidak boleh dikirim ulang (status BAPP dan task tidak boleh berubah)
+        with self.assertRaises(UserError):
+            bapp.action_submit_to_customer()
         self.assertEqual(bapp.acceptance_status, "approved")
         self.assertEqual(self.task.state, "bapp_approved")

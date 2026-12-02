@@ -1,5 +1,9 @@
+from markupsafe import Markup
+
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
+
+BAPP_SUBMIT_TASK_STATES = ("approved",)
 
 
 class YorkjayaTaskStageGate(models.Model):
@@ -57,20 +61,6 @@ class YorkjayaTaskStageGate(models.Model):
         Memblokir proses jika ada butir wajib QC yang kosong, gagal, atau belum diverifikasi.
         """
         self.ensure_one()
-        if "yorkjaya.qc.result" not in self.env:
-            if (
-                "progress_percent" in self._fields
-                and (self.progress_percent or 0.0) < 100.0
-            ):
-                raise UserError(
-                    _(
-                        "Validasi Stage Gate Gagal pada task '%(name)s':\n"
-                        "Progres pekerjaan fisik harus mencapai 100%% sebelum pengajuan BAPP.",
-                        name=self.name,
-                    )
-                )
-            return True
-
         qc_results = self.env["yorkjaya.qc.result"].search(
             [
                 ("task_id", "=", self.id),
@@ -158,6 +148,17 @@ class YorkjayaTaskStageGate(models.Model):
         if existing_active:
             target_bapp = existing_active[0]
         else:
+            if self.state not in BAPP_SUBMIT_TASK_STATES:
+                raise UserError(
+                    _(
+                        "BAPP baru hanya dapat dibuat saat task berstatus Lolos QC "
+                        "(status task '%(name)s' saat ini: %(state)s).",
+                        name=self.name,
+                        state=dict(self._fields["state"].selection).get(
+                            self.state, self.state
+                        ),
+                    )
+                )
             rev_num = len(self.bapp_ids) + 1
             target_bapp = self.env["yorkjaya.bapp"].create(
                 {
@@ -166,7 +167,6 @@ class YorkjayaTaskStageGate(models.Model):
                     "revision_count": rev_num,
                 }
             )
-            target_bapp._populate_bapp_snapshot()
         return {
             "name": _("Dokumen BAPP Digital"),
             "type": "ir.actions.act_window",
@@ -256,7 +256,6 @@ class YorkjayaBapp(models.Model):
         required=True,
         tracking=True,
     )
-    # Respons Pelanggan (UC-09 / L-18)
     customer_representative = fields.Char(
         string="Nama Perwakilan Pelanggan",
         tracking=True,
@@ -276,88 +275,127 @@ class YorkjayaBapp(models.Model):
         string="Catatan Penolakan Pelanggan (Satu Butir Per Baris)",
         tracking=True,
     )
-    # Lampiran Hasil QC
     qc_line_ids = fields.One2many(
         comodel_name="yorkjaya.bapp.qc.line",
         inverse_name="bapp_id",
         string="Lampiran Hasil Pemeriksaan QC",
     )
 
-    @api.depends("project_id")
+    @api.depends("project_id.client_name", "project_id.po_number", "project_id.site_location")
     def _compute_project_info(self):
-        """Mengambil atribut proyek secara dinamis dari yorkjaya.project tanpa KeyError."""
         for rec in self:
             proj = rec.project_id
-            if not proj:
-                rec.customer_name = False
-                rec.po_number = False
-                rec.work_location = False
-                continue
+            rec.customer_name = proj.client_name or "-"
+            rec.po_number = proj.po_number or "-"
+            rec.work_location = proj.site_location or "-"
 
-            if "client_name" in proj._fields and proj.client_name:
-                rec.customer_name = proj.client_name
-            elif "customer_id" in proj._fields and proj.customer_id:
-                rec.customer_name = proj.customer_id.name
-            elif "partner_id" in proj._fields and proj.partner_id:
-                rec.customer_name = proj.partner_id.name
-            elif "customer_name" in proj._fields and proj.customer_name:
-                rec.customer_name = proj.customer_name
-            else:
-                rec.customer_name = "-"
+    def _is_manager_or_admin(self):
+        return (
+            self.env.su
+            or self.env.user.has_group("yorkjaya_project_qc.group_yorkjaya_manager")
+            or self.env.user.has_group("base.group_system")
+        )
 
-            if "po_number" in proj._fields and proj.po_number:
-                rec.po_number = proj.po_number
-            elif "po_id" in proj._fields and proj.po_id:
-                rec.po_number = proj.po_id.po_number
-            elif "po_ids" in proj._fields and proj.po_ids:
-                rec.po_number = proj.po_ids[0].po_number
-            else:
-                rec.po_number = "-"
-
-            if "location" in proj._fields and proj.location:
-                rec.work_location = proj.location
-            elif "work_location" in proj._fields and proj.work_location:
-                rec.work_location = proj.work_location
-            else:
-                rec.work_location = "-"
+    def _check_bapp_operator_permission(self):
+        """Memastikan user berwenang atas BAPP ini: Project Manager / Admin,
+        atau Supervisor yang ditugaskan pada task terkait.
+        """
+        if self._is_manager_or_admin():
+            return
+        for rec in self:
+            if rec.task_id.supervisor_id != self.env.user:
+                raise AccessError(
+                    _(
+                        "Akses ditolak: Anda hanya dapat memproses BAPP untuk task yang ditugaskan kepada Anda ('%(task)s').",
+                        task=rec.task_id.name,
+                    )
+                )
 
     @api.model_create_multi
     def create(self, vals_list):
+        is_mgr = self._is_manager_or_admin()
         for vals in vals_list:
+            if vals.get("acceptance_status") and vals["acceptance_status"] != "draft":
+                raise UserError(
+                    _("Dokumen BAPP baru harus dibuat dalam status Draft terlebih dahulu.")
+                )
+            task_id = vals.get("task_id")
+            if task_id:
+                task = self.env["yorkjaya.task"].browse(task_id)
+                if task.exists():
+                    if not is_mgr and task.supervisor_id != self.env.user:
+                        raise AccessError(
+                            _(
+                                "Akses ditolak: Anda hanya dapat membuat BAPP untuk task yang ditugaskan kepada Anda ('%(task)s').",
+                                task=task.name,
+                            )
+                        )
+                    if task.state not in BAPP_SUBMIT_TASK_STATES:
+                        raise UserError(
+                            _(
+                                "BAPP hanya dapat dibuat untuk task berstatus Lolos QC "
+                                "(status task '%(name)s' saat ini: %(state)s).",
+                                name=task.name,
+                                state=dict(task._fields["state"].selection).get(
+                                    task.state, task.state
+                                ),
+                            )
+                        )
+                    task.check_stage_gate_qc()
+                    if not vals.get("project_id") and task.project_id:
+                        vals["project_id"] = task.project_id.id
             if vals.get("name", _("New")) == _("New"):
                 vals["name"] = (
                     self.env["ir.sequence"].next_by_code("yorkjaya.bapp") or _("New")
                 )
-        return super().create(vals_list)
+        records = super().create(vals_list)
+        for rec in records:
+            if not rec.qc_line_ids:
+                rec._populate_bapp_snapshot()
+        return records
+
+    def write(self, vals):
+        if "acceptance_status" in vals and not self.env.su:
+            raise UserError(
+                _(
+                    "Status BAPP tidak dapat diubah secara langsung. "
+                    "Gunakan tombol Ajukan BAPP, Catat Persetujuan, atau Catat Penolakan."
+                )
+            )
+        if ("task_id" in vals or "project_id" in vals) and any(
+            rec.acceptance_status != "draft" for rec in self
+        ):
+            raise UserError(
+                _("Task atau Proyek pada dokumen BAPP yang sudah diajukan tidak dapat diubah.")
+            )
+        return super().write(vals)
 
     def _populate_bapp_snapshot(self):
-        """Mengambil snapshot hasil checklist QC lulus dari yorkjaya.task (UC-09)."""
+        """Mengambil snapshot hasil checklist QC dari yorkjaya.qc.result (UC-09).
+        Dijalankan dengan sudo karena Supervisor tidak memiliki hak ubah pada lampiran QC.
+        """
         self.ensure_one()
-        self.qc_line_ids.unlink()
-        if "yorkjaya.qc.result" in self.env:
-            qc_results = self.env["yorkjaya.qc.result"].search(
-                [
-                    ("task_id", "=", self.task_id.id),
-                ]
-            )
-            line_vals = []
-            for idx, res in enumerate(qc_results, start=1):
-                line_vals.append(
-                    {
-                        "bapp_id": self.id,
-                        "sequence": idx,
-                        "item_name": res.item_name,
-                        "acceptance_criteria": res.acceptance_criteria,
-                        "source_type": getattr(res, "source_type", "internal")
-                        or "internal",
-                        "result_status": res.result_status,
-                        "inspection_notes": res.inspection_notes,
-                        "qc_photo_file": getattr(res, "qc_photo_file", False),
-                    }
-                )
-            if line_vals:
-                self.env["yorkjaya.bapp.qc.line"].create(line_vals)
-        self.work_summary = _(
+        sudo_self = self.sudo()
+        sudo_self.qc_line_ids.unlink()
+        qc_results = sudo_self.env["yorkjaya.qc.result"].search(
+            [("task_id", "=", self.task_id.id)]
+        )
+        line_vals = [
+            {
+                "bapp_id": self.id,
+                "sequence": idx,
+                "item_name": res.item_name,
+                "acceptance_criteria": res.acceptance_criteria,
+                "source_type": res.source_type or "internal",
+                "result_status": res.result_status,
+                "inspection_notes": res.inspection_notes,
+                "qc_photo_file": res.qc_photo_file,
+            }
+            for idx, res in enumerate(qc_results, start=1)
+        ]
+        if line_vals:
+            sudo_self.env["yorkjaya.bapp.qc.line"].create(line_vals)
+        sudo_self.work_summary = _(
             "Pekerjaan '%(task)s' pada proyek '%(project)s' (Nomor PO: %(po)s) telah selesai dilaksanakan "
             "dan lulus seluruh pemeriksaan Quality Control internal.",
             task=self.task_id.name,
@@ -367,6 +405,7 @@ class YorkjayaBapp(models.Model):
 
     def action_refresh_snapshot(self):
         """Memperbarui ulang lampiran hasil QC pada draft BAPP."""
+        self._check_bapp_operator_permission()
         for rec in self:
             if rec.acceptance_status != "draft":
                 raise UserError(
@@ -377,23 +416,46 @@ class YorkjayaBapp(models.Model):
 
     def action_submit_to_customer(self):
         """UC-09 Langkah 5-6: Mengajukan BAPP ke pelanggan setelah lolos Stage Gate QC."""
+        self._check_bapp_operator_permission()
         for rec in self:
+            if rec.acceptance_status != "draft":
+                raise UserError(
+                    _(
+                        "Hanya BAPP berstatus Draft yang dapat diajukan ke pelanggan "
+                        "(status BAPP '%(name)s' saat ini: %(status)s).",
+                        name=rec.name,
+                        status=dict(rec._fields["acceptance_status"].selection).get(
+                            rec.acceptance_status, rec.acceptance_status
+                        ),
+                    )
+                )
+            if rec.task_id.state not in BAPP_SUBMIT_TASK_STATES:
+                raise UserError(
+                    _(
+                        "BAPP hanya dapat diajukan dari task berstatus Lolos QC "
+                        "(status task '%(name)s' saat ini: %(state)s).",
+                        name=rec.task_id.name,
+                        state=dict(rec.task_id._fields["state"].selection).get(
+                            rec.task_id.state, rec.task_id.state
+                        ),
+                    )
+                )
             rec.task_id.check_stage_gate_qc()
-            if not rec.qc_line_ids:
-                rec._populate_bapp_snapshot()
-            rec.write(
+            rec._populate_bapp_snapshot()
+            rec.sudo().write(
                 {
                     "acceptance_status": "submitted",
                     "submission_date": fields.Date.context_today(rec),
                 }
             )
-            if "state" in rec.task_id._fields:
-                rec.task_id.write({"state": "bapp_submitted"})
+            rec.task_id.sudo().write({"state": "bapp_submitted"})
+            rec.project_id._ymb_sync_operational_state()
             rec.message_post(
-                body=_(
-                    "Dokumen BAPP <b>%(name)s</b> telah diajukan kepada pelanggan pada tanggal %(date)s.",
+                body=Markup("<p>%s</p>")
+                % _(
+                    "Dokumen BAPP %(name)s telah diajukan kepada pelanggan pada tanggal %(date)s.",
                     name=rec.name,
-                    date=rec.submission_date,
+                    date=fields.Date.to_string(rec.submission_date),
                 )
             )
 
@@ -401,6 +463,7 @@ class YorkjayaBapp(models.Model):
         """UC-09 Langkah 8-9: Mencatat persetujuan pelanggan + unggah file BAPP TTD,
         mengubah state task ke 'bapp_approved', dan memicu auto-generate Draft Invoice (FR-07).
         """
+        self._check_bapp_operator_permission()
         for rec in self:
             if rec.acceptance_status != "submitted":
                 raise UserError(
@@ -421,95 +484,66 @@ class YorkjayaBapp(models.Model):
                     )
                 )
             resp_date = rec.customer_response_date or fields.Date.context_today(rec)
-            rec.write(
+            rec.sudo().write(
                 {
                     "acceptance_status": "approved",
                     "customer_response_date": resp_date,
                 }
             )
-            if "state" in rec.task_id._fields:
-                rec.task_id.write({"state": "bapp_approved"})
-            # Integrasi otomatis ke Orang 5 (yorkjaya.invoice) jika model sudah di-merge
-            if "yorkjaya.invoice" in self.env:
-                invoice_model = self.env["yorkjaya.invoice"]
-                if hasattr(invoice_model, "create_draft_from_bapp"):
-                    invoice_model.create_draft_from_bapp(rec)
+            rec.task_id.sudo().write({"state": "bapp_approved"})
+            rec.project_id._ymb_sync_operational_state()
+            self.env["yorkjaya.invoice"].create_draft_from_bapp(rec)
             rec.message_post(
-                body=_(
-                    "BAPP <b>%(name)s</b> telah <b>DISETUJUI</b> oleh perwakilan pelanggan (%(rep)s) pada %(date)s.",
+                body=Markup("<p>%s</p>")
+                % _(
+                    "BAPP %(name)s telah DISETUJUI oleh perwakilan pelanggan (%(rep)s) pada %(date)s.",
                     name=rec.name,
                     rep=rec.customer_representative,
-                    date=resp_date,
+                    date=fields.Date.to_string(resp_date),
                 )
             )
 
-    def action_record_rejected(self):
-        """UC-09 Alternatif 7a -> UC-10: Mencatat penolakan BAPP oleh pelanggan,
-        mengembalikan state task ke 'working' (Sedang Dikerjakan), dan membentuk daftar butir perbaikan.
-        """
-        for rec in self:
-            if rec.acceptance_status != "submitted":
-                raise UserError(
-                    _(
-                        "Penolakan hanya dapat dicatat untuk BAPP berstatus Diajukan ke Pelanggan."
-                    )
-                )
-            if not rec.customer_representative:
-                raise ValidationError(
-                    _(
-                        "Nama Perwakilan Pelanggan wajib diisi sebelum mencatat penolakan BAPP."
-                    )
-                )
-            if not rec.rejection_notes or not rec.rejection_notes.strip():
-                raise ValidationError(
-                    _(
-                        "Catatan penolakan pelanggan wajib diisi (tuliskan satu butir perbaikan per baris)."
-                    )
-                )
-            resp_date = rec.customer_response_date or fields.Date.context_today(rec)
-            rec.write(
-                {
-                    "acceptance_status": "rejected",
-                    "customer_response_date": resp_date,
-                }
-            )
-            # Kembalikan task ke tahap Sedang Dikerjakan (working)
-            if "state" in rec.task_id._fields:
-                rec.task_id.write({"state": "working"})
-            # Reset verifikasi QC agar wajib dilakukan QC ulang setelah perbaikan
-            if "yorkjaya.qc.result" in self.env:
-                qc_items = self.env["yorkjaya.qc.result"].search(
-                    [
-                        ("task_id", "=", rec.task_id.id),
-                    ]
-                )
-                if qc_items:
-                    qc_items.write({"is_verified": False})
-            # Integrasi otomatis ke Orang 5 (yorkjaya.bapp.revision) jika model sudah di-merge
-            if "yorkjaya.bapp.revision" in self.env:
-                lines = [
-                    line.strip()
-                    for line in rec.rejection_notes.splitlines()
-                    if line.strip()
-                ]
-                for item_desc in lines:
-                    self.env["yorkjaya.bapp.revision"].create(
-                        {
-                            "bapp_id": rec.id,
-                            "task_id": rec.task_id.id,
-                            "project_id": rec.project_id.id,
-                            "item_to_fix": item_desc,
-                        }
-                    )
-            rec.message_post(
-                body=_(
-                    "BAPP <b>%(name)s</b> <b>DITOLAK</b> oleh pelanggan (%(rep)s) pada %(date)s. "
-                    "Task dikembalikan ke tahap Sedang Dikerjakan untuk tindak lanjut perbaikan.",
-                    name=rec.name,
-                    rep=rec.customer_representative,
-                    date=resp_date,
+    def _validate_rejection_inputs(self):
+        self.ensure_one()
+        self._check_bapp_operator_permission()
+        if self.acceptance_status != "submitted":
+            raise UserError(
+                _(
+                    "Penolakan hanya dapat dicatat untuk BAPP berstatus Diajukan ke Pelanggan."
                 )
             )
+        if not self.customer_representative:
+            raise ValidationError(
+                _(
+                    "Nama Perwakilan Pelanggan wajib diisi sebelum mencatat penolakan BAPP."
+                )
+            )
+        if not self.rejection_notes or not self.rejection_notes.strip():
+            raise ValidationError(
+                _(
+                    "Catatan penolakan pelanggan wajib diisi (tuliskan satu butir perbaikan per baris)."
+                )
+            )
+
+    def _execute_rejection_state_transition(self):
+        """Helper tunggal untuk mengembalikan task, proyek, dan mereset status QC saat BAPP ditolak."""
+        self.ensure_one()
+        self._check_bapp_operator_permission()
+        resp_date = self.customer_response_date or fields.Date.context_today(self)
+        self.sudo().write(
+            {
+                "acceptance_status": "rejected",
+                "customer_response_date": resp_date,
+            }
+        )
+        self.task_id.sudo().write({"state": "working"})
+        self.project_id._ymb_sync_operational_state()
+        qc_items = self.env["yorkjaya.qc.result"].sudo().search(
+            [("task_id", "=", self.task_id.id)]
+        )
+        if qc_items:
+            qc_items.write({"is_verified": False, "result_status": "pending"})
+        return resp_date
 
     def action_print_bapp_pdf(self):
         """Mencetak / mengunduh Dokumen BAPP Digital dalam format QWeb PDF (L-17)."""
@@ -552,3 +586,44 @@ class YorkjayaBappQcLine(models.Model):
     )
     inspection_notes = fields.Text(string="Catatan Pemeriksaan")
     qc_photo_file = fields.Binary(string="Foto Bukti QC", attachment=True)
+
+    def _check_bapp_snapshot_editable(self):
+        if self.env.su:
+            return
+        for line in self:
+            if line.bapp_id.acceptance_status != "draft":
+                raise UserError(
+                    _(
+                        "Lampiran snapshot QC pada BAPP '%(name)s' yang sudah diajukan/disetujui tidak dapat diubah atau dihapus.",
+                        name=line.bapp_id.name,
+                    )
+                )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self.env.su:
+            bapp_ids = {vals.get("bapp_id") for vals in vals_list if vals.get("bapp_id")}
+            if bapp_ids:
+                locked_bapps = (
+                    self.env["yorkjaya.bapp"]
+                    .browse(list(bapp_ids))
+                    .filtered(lambda b: b.acceptance_status != "draft")
+                )
+                if locked_bapps:
+                    raise UserError(
+                        _(
+                            "Tidak dapat menambahkan lampiran hasil QC ke BAPP '%(name)s' yang sudah bukan Draft.",
+                            name=locked_bapps[0].name,
+                        )
+                    )
+        return super().create(vals_list)
+
+    def write(self, vals):
+        self._check_bapp_snapshot_editable()
+        if not self.env.su and "bapp_id" in vals:
+            raise UserError(_("Lampiran hasil QC tidak dapat dipindahkan ke dokumen BAPP lain."))
+        return super().write(vals)
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_except_locked_bapp(self):
+        self._check_bapp_snapshot_editable()

@@ -11,6 +11,7 @@
                         string="Ajukan BAPP"
                         type="object"
                         class="btn-primary"
+                        invisible="state != 'approved'"
                         groups="yorkjaya_project_qc.group_yorkjaya_supervisor,yorkjaya_project_qc.group_yorkjaya_manager"/>
             </xpath>
             <xpath expr="//sheet//group[1]" position="inside">
@@ -79,7 +80,7 @@
                             class="btn-success"
                             invisible="acceptance_status != 'submitted'"
                             groups="yorkjaya_project_qc.group_yorkjaya_supervisor,yorkjaya_project_qc.group_yorkjaya_manager"/>
-                    <button name="action_record_rejected"
+                    <button name="action_open_reject_wizard"
                             string="Catat Ditolak"
                             type="object"
                             class="btn-danger"
@@ -118,6 +119,7 @@
                             <field name="submission_date" readonly="1"/>
                         </group>
                     </group>
+
                     <notebook>
                         <page string="Isi BAPP &amp; Hasil QC" name="bapp_content">
                             <group>
@@ -143,8 +145,8 @@
                         <page string="Respons Pelanggan" name="customer_response">
                             <div class="alert alert-info" role="alert">
                                 Pelanggan tidak memiliki akun Odoo. Supervisor wajib mencatat respons pelanggan dan
-                                mengunggah berkas BAPP bertanda tangan untuk persetujuan, atau menuliskan catatan
-                                penolakan (satu butir per baris) apabila BAPP ditolak.
+                                mengunggah berkas BAPP bertanda tangan untuk persetujuan, atau menggunakan tombol
+                                <b>Catat Ditolak</b> apabila BAPP ditolak.
                             </div>
                             <group>
                                 <group string="Konfirmasi Pelanggan">
