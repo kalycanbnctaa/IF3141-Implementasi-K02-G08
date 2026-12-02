@@ -46,7 +46,7 @@
                                     <field name="sequence" widget="handle"/>
                                     <field name="name"/>
                                     <field name="pass_criteria"/>
-                                    <field name="is_mandatory" widget="boolean_toggle"/>
+                                    <field name="is_mandatory" widget="boolean_toggle" options="{'autosave': False}"/>
                                 </tree>
                             </field>
                         </page>
